@@ -1,0 +1,431 @@
+{
+  "best_overall": "Linear Regression",
+  "best_ml_model": "Linear Regression",
+  "splits": {
+    "train": 4344,
+    "val": 365,
+    "test": 731
+  },
+  "results": {
+    "Persistence": {
+      "val": {
+        "overall_mae": 0.758,
+        "overall_rmse": 0.973,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.452,
+            "rmse": 0.592
+          },
+          {
+            "day": 2,
+            "mae": 0.61,
+            "rmse": 0.785
+          },
+          {
+            "day": 3,
+            "mae": 0.71,
+            "rmse": 0.912
+          },
+          {
+            "day": 4,
+            "mae": 0.777,
+            "rmse": 0.986
+          },
+          {
+            "day": 5,
+            "mae": 0.858,
+            "rmse": 1.097
+          },
+          {
+            "day": 6,
+            "mae": 0.922,
+            "rmse": 1.178
+          },
+          {
+            "day": 7,
+            "mae": 0.978,
+            "rmse": 1.259
+          }
+        ]
+      },
+      "test": {
+        "overall_mae": 0.913,
+        "overall_rmse": 1.18,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.533,
+            "rmse": 0.7
+          },
+          {
+            "day": 2,
+            "mae": 0.741,
+            "rmse": 0.983
+          },
+          {
+            "day": 3,
+            "mae": 0.887,
+            "rmse": 1.144
+          },
+          {
+            "day": 4,
+            "mae": 0.968,
+            "rmse": 1.257
+          },
+          {
+            "day": 5,
+            "mae": 1.031,
+            "rmse": 1.338
+          },
+          {
+            "day": 6,
+            "mae": 1.09,
+            "rmse": 1.4
+          },
+          {
+            "day": 7,
+            "mae": 1.142,
+            "rmse": 1.437
+          }
+        ]
+      }
+    },
+    "Seasonal Average": {
+      "val": {
+        "overall_mae": 1.098,
+        "overall_rmse": 1.412,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 1.1,
+            "rmse": 1.415
+          },
+          {
+            "day": 2,
+            "mae": 1.102,
+            "rmse": 1.416
+          },
+          {
+            "day": 3,
+            "mae": 1.1,
+            "rmse": 1.414
+          },
+          {
+            "day": 4,
+            "mae": 1.099,
+            "rmse": 1.413
+          },
+          {
+            "day": 5,
+            "mae": 1.097,
+            "rmse": 1.41
+          },
+          {
+            "day": 6,
+            "mae": 1.095,
+            "rmse": 1.408
+          },
+          {
+            "day": 7,
+            "mae": 1.093,
+            "rmse": 1.407
+          }
+        ]
+      },
+      "test": {
+        "overall_mae": 1.095,
+        "overall_rmse": 1.397,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 1.093,
+            "rmse": 1.395
+          },
+          {
+            "day": 2,
+            "mae": 1.094,
+            "rmse": 1.396
+          },
+          {
+            "day": 3,
+            "mae": 1.095,
+            "rmse": 1.397
+          },
+          {
+            "day": 4,
+            "mae": 1.095,
+            "rmse": 1.398
+          },
+          {
+            "day": 5,
+            "mae": 1.095,
+            "rmse": 1.397
+          },
+          {
+            "day": 6,
+            "mae": 1.096,
+            "rmse": 1.398
+          },
+          {
+            "day": 7,
+            "mae": 1.095,
+            "rmse": 1.398
+          }
+        ]
+      }
+    },
+    "Linear Regression": {
+      "val": {
+        "overall_mae": 0.7,
+        "overall_rmse": 0.894,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.442,
+            "rmse": 0.576
+          },
+          {
+            "day": 2,
+            "mae": 0.593,
+            "rmse": 0.754
+          },
+          {
+            "day": 3,
+            "mae": 0.68,
+            "rmse": 0.86
+          },
+          {
+            "day": 4,
+            "mae": 0.724,
+            "rmse": 0.92
+          },
+          {
+            "day": 5,
+            "mae": 0.781,
+            "rmse": 1.001
+          },
+          {
+            "day": 6,
+            "mae": 0.828,
+            "rmse": 1.055
+          },
+          {
+            "day": 7,
+            "mae": 0.853,
+            "rmse": 1.092
+          }
+        ]
+      },
+      "test": {
+        "overall_mae": 0.823,
+        "overall_rmse": 1.031,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.521,
+            "rmse": 0.669
+          },
+          {
+            "day": 2,
+            "mae": 0.712,
+            "rmse": 0.908
+          },
+          {
+            "day": 3,
+            "mae": 0.821,
+            "rmse": 1.028
+          },
+          {
+            "day": 4,
+            "mae": 0.874,
+            "rmse": 1.093
+          },
+          {
+            "day": 5,
+            "mae": 0.921,
+            "rmse": 1.144
+          },
+          {
+            "day": 6,
+            "mae": 0.946,
+            "rmse": 1.177
+          },
+          {
+            "day": 7,
+            "mae": 0.97,
+            "rmse": 1.196
+          }
+        ]
+      }
+    },
+    "Random Forest": {
+      "val": {
+        "overall_mae": 0.734,
+        "overall_rmse": 0.978,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.526,
+            "rmse": 0.703
+          },
+          {
+            "day": 2,
+            "mae": 0.635,
+            "rmse": 0.829
+          },
+          {
+            "day": 3,
+            "mae": 0.706,
+            "rmse": 0.93
+          },
+          {
+            "day": 4,
+            "mae": 0.761,
+            "rmse": 1.01
+          },
+          {
+            "day": 5,
+            "mae": 0.81,
+            "rmse": 1.079
+          },
+          {
+            "day": 6,
+            "mae": 0.837,
+            "rmse": 1.128
+          },
+          {
+            "day": 7,
+            "mae": 0.864,
+            "rmse": 1.166
+          }
+        ]
+      },
+      "test": {
+        "overall_mae": 0.824,
+        "overall_rmse": 1.037,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.561,
+            "rmse": 0.709
+          },
+          {
+            "day": 2,
+            "mae": 0.722,
+            "rmse": 0.92
+          },
+          {
+            "day": 3,
+            "mae": 0.816,
+            "rmse": 1.03
+          },
+          {
+            "day": 4,
+            "mae": 0.874,
+            "rmse": 1.098
+          },
+          {
+            "day": 5,
+            "mae": 0.92,
+            "rmse": 1.148
+          },
+          {
+            "day": 6,
+            "mae": 0.936,
+            "rmse": 1.173
+          },
+          {
+            "day": 7,
+            "mae": 0.94,
+            "rmse": 1.184
+          }
+        ]
+      }
+    },
+    "Neural Net (MLP)": {
+      "val": {
+        "overall_mae": 0.836,
+        "overall_rmse": 1.104,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.699,
+            "rmse": 0.937
+          },
+          {
+            "day": 2,
+            "mae": 0.748,
+            "rmse": 0.994
+          },
+          {
+            "day": 3,
+            "mae": 0.797,
+            "rmse": 1.06
+          },
+          {
+            "day": 4,
+            "mae": 0.854,
+            "rmse": 1.124
+          },
+          {
+            "day": 5,
+            "mae": 0.876,
+            "rmse": 1.159
+          },
+          {
+            "day": 6,
+            "mae": 0.934,
+            "rmse": 1.222
+          },
+          {
+            "day": 7,
+            "mae": 0.944,
+            "rmse": 1.235
+          }
+        ]
+      },
+      "test": {
+        "overall_mae": 0.924,
+        "overall_rmse": 1.182,
+        "per_day": [
+          {
+            "day": 1,
+            "mae": 0.718,
+            "rmse": 0.932
+          },
+          {
+            "day": 2,
+            "mae": 0.852,
+            "rmse": 1.094
+          },
+          {
+            "day": 3,
+            "mae": 0.908,
+            "rmse": 1.177
+          },
+          {
+            "day": 4,
+            "mae": 0.955,
+            "rmse": 1.236
+          },
+          {
+            "day": 5,
+            "mae": 0.982,
+            "rmse": 1.242
+          },
+          {
+            "day": 6,
+            "mae": 1.013,
+            "rmse": 1.285
+          },
+          {
+            "day": 7,
+            "mae": 1.037,
+            "rmse": 1.306
+          }
+        ]
+      }
+    }
+  }
+}

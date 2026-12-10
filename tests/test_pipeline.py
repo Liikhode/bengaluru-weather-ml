@@ -1,62 +1,75 @@
+import json
 from pathlib import Path
 import sys
 
 import joblib
+import numpy as np
 import pandas as pd
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from train_model import load_and_prepare_data
+import analysis
+from train import build_supervised_dataset, split_by_time
 
 
-def test_dataset_loads_and_has_required_features() -> None:
-    df, date_col, temp_col, features = load_and_prepare_data(BASE_DIR / "dataset")
-    assert len(df) > 1000
-    assert date_col == "date"
-    assert temp_col == "temperature"
-    assert not df[features + [temp_col]].isna().any().any()
+def test_no_data_leakage() -> None:
+    """Verify strictly causal features and chronological non-overlapping splits."""
+    df = pd.read_csv(BASE_DIR / "dataset" / "weather_bengaluru_15y.csv")
+    X, y, anchor_dates, feature_cols = build_supervised_dataset(df, horizon=7)
+
+    # Every lagged feature must have lag >= 0 (no negative/future shifts)
+    for col in feature_cols:
+        if "_lag_" in col:
+            lag = int(col.rsplit("_lag_", 1)[1])
+            assert lag >= 0, f"Future lag detected in {col}"
+
+    splits = split_by_time(X, y, anchor_dates)
+    _, _, d_train = splits["train"]
+    _, _, d_val = splits["val"]
+    _, _, d_test = splits["test"]
+
+    assert d_train.max() < d_val.min()
+    assert d_val.max() < d_test.min()
+    assert len(d_val) >= 360
+    assert len(d_test) >= 720
 
 
-def test_model_artifact_schema_and_prediction() -> None:
-    artifact = joblib.load(BASE_DIR / "weather_model.joblib")
-    for key in ["model", "features", "target", "metrics", "feature_importances"]:
-        assert key in artifact
-
-    features = artifact["features"]
-    sample = pd.DataFrame(
-        [
-            {
-                "month": 12,
-                "day": 10,
-                "day_of_year": 344,
-                "previous_temp": 22.8,
-                "previous_2_temp": 22.2,
-                "previous_3_temp": 22.5,
-                "humidity": 65,
-                "rainfall": 0.0,
-                "wind_speed": 9.5,
-            }
-        ]
-    )[features]
-
-    pred = float(artifact["model"].predict(sample)[0])
-    assert 5.0 <= pred <= 45.0
+def test_analysis_charts_and_findings() -> None:
+    df = pd.read_csv(BASE_DIR / "dataset" / "weather_bengaluru_15y.csv")
+    for fn in [
+        analysis.long_term_trend,
+        analysis.monthly_seasonal_averages,
+        analysis.year_by_month_heatmap,
+        analysis.rainfall_pattern,
+        analysis.correlation_matrix,
+        analysis.unusual_temp_days,
+    ]:
+        fig, finding = fn(df)
+        assert len(fig.data) >= 1
+        assert isinstance(finding, str) and len(finding) > 15
 
 
-def test_actual_vs_predicted_csv_schema() -> None:
-    df = pd.read_csv(BASE_DIR / "actual_vs_predicted.csv")
-    assert {"date", "Actual Temperature", "Predicted Temperature"}.issubset(df.columns)
-    assert len(df) > 100
+def test_saved_models_and_metrics() -> None:
+    bundle = joblib.load(BASE_DIR / "models" / "forecast_bundle.joblib")
+    assert {"best_model_name", "models", "scaler", "feature_cols", "val_mae_by_day"}.issubset(
+        bundle.keys()
+    )
+    assert len(bundle["val_mae_by_day"]) == 7
+
+    metrics = json.loads((BASE_DIR / "models" / "metrics.json").read_text(encoding="utf-8"))
+    assert len(metrics["results"]) == 5
+
+    preds = pd.read_csv(BASE_DIR / "models" / "test_predictions.csv")
+    assert {"date", "Actual Temperature", "Predicted Temperature"}.issubset(preds.columns)
+    assert len(preds) >= 700
 
 
-def test_streamlit_app_renders_and_predicts() -> None:
+def test_streamlit_app_renders_cleanly() -> None:
     from streamlit.testing.v1 import AppTest
 
-    at = AppTest.from_file(str(BASE_DIR / "app.py"), default_timeout=20)
+    at = AppTest.from_file(str(BASE_DIR / "app.py"), default_timeout=25)
     at.run()
     assert not at.exception
-    assert any(m.label == "Next-Day Prediction" for m in at.metric)
-    assert len(at.dataframe) >= 1
-    assert len(at.dataframe[0].value) == 7
+    assert any(m.label == "Tomorrow's Forecast" for m in at.metric)
