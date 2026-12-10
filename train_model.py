@@ -1,175 +1,149 @@
-
-import pandas as pd
-import numpy as np
-import joblib
-
 from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+import sklearn
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import (
-    mean_absolute_error,
-    mean_squared_error,
-    r2_score
-)
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-# 1. Locate and load dataset
-BASE_DIR = Path(__file__).resolve().parent
-dataset_dir = BASE_DIR / "dataset"
 
-csv_files = list(dataset_dir.glob("*.csv"))
+def load_and_prepare_data(dataset_dir: Path) -> tuple[pd.DataFrame, str, str, list[str]]:
+    """Load the first CSV in dataset_dir and engineer calendar and lag features."""
+    csv_files = sorted(dataset_dir.glob("*.csv"))
+    if not csv_files:
+        raise FileNotFoundError(f"No CSV file found inside {dataset_dir}!")
 
-if not csv_files:
-    raise FileNotFoundError("No CSV file found inside dataset folder!")
+    df = pd.read_csv(csv_files[0])
+    print("Dataset loaded successfully!")
+    print("Columns:", df.columns.tolist())
 
-df = pd.read_csv(csv_files[0])
+    date_col = next(
+        (c for c in df.columns if "date" in c.lower() or "time" in c.lower()),
+        None,
+    )
+    temp_col = next(
+        (c for c in df.columns if c.lower() in ["temperature", "temp", "temperature_2m"]),
+        None,
+    )
+    if date_col is None or temp_col is None:
+        raise ValueError("Check your date and temperature column names!")
 
-print("Dataset loaded successfully!")
-print("Columns:", df.columns.tolist())
+    df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
+    df[temp_col] = pd.to_numeric(df[temp_col], errors="coerce")
+    df = df.dropna(subset=[date_col, temp_col])
+    df = df.sort_values(date_col).reset_index(drop=True)
 
-# 2. Identify date and temperature columns
-date_col = next(
-    (c for c in df.columns if "date" in c.lower() or "time" in c.lower()),
-    None
-)
+    # Calendar features
+    df["month"] = df[date_col].dt.month
+    df["day"] = df[date_col].dt.day
+    df["day_of_year"] = df[date_col].dt.day_of_year
 
-temp_col = next(
-    (c for c in df.columns if c.lower() in ["temperature", "temp", "temperature_2m"]),
-    None
-)
+    # Lagged temperature features
+    df["previous_temp"] = df[temp_col].shift(1)
+    df["previous_2_temp"] = df[temp_col].shift(2)
+    df["previous_3_temp"] = df[temp_col].shift(3)
 
-if date_col is None or temp_col is None:
-    raise ValueError("Check your date and temperature column names!")
+    features = [
+        "month",
+        "day",
+        "day_of_year",
+        "previous_temp",
+        "previous_2_temp",
+        "previous_3_temp",
+    ]
 
-# 3. Convert date and temperature
-df[date_col] = pd.to_datetime(df[date_col], errors="coerce")
-df[temp_col] = pd.to_numeric(df[temp_col], errors="coerce")
+    for col in df.columns:
+        if any(word in col.lower() for word in ["humidity", "wind_speed", "rainfall"]):
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+            features.append(col)
 
-df = df.dropna(subset=[date_col, temp_col])
-df = df.sort_values(date_col).reset_index(drop=True)
+    df = df.dropna(subset=features + [temp_col]).reset_index(drop=True)
+    return df, date_col, temp_col, features
 
-# 4. Create useful date features
-df["month"] = df[date_col].dt.month
-df["day"] = df[date_col].dt.day
-df["day_of_year"] = df[date_col].dt.dayofyear
 
-# 5. Create previous-day temperature features
-df["previous_temp"] = df[temp_col].shift(1)
-df["previous_2_temp"] = df[temp_col].shift(2)
-df["previous_3_temp"] = df[temp_col].shift(3)
+def main() -> None:
+    """Train the Random Forest temperature model and export artifacts."""
+    base_dir = Path(__file__).resolve().parent
+    dataset_dir = base_dir / "dataset"
 
-df = df.dropna().reset_index(drop=True)
+    df, date_col, temp_col, features = load_and_prepare_data(dataset_dir)
 
-# 6. Select features and target
-features = [
-    "month",
-    "day",
-    "day_of_year",
-    "previous_temp",
-    "previous_2_temp",
-    "previous_3_temp"
-]
+    X = df[features]
+    y = df[temp_col]
 
-# Include humidity and wind speed if available
-for col in df.columns:
-    if any(word in col.lower() for word in ["humidity", "wind_speed", "rainfall"]):
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-        features.append(col)
+    # Chronological 80/20 train-test split
+    split = int(len(df) * 0.8)
+    X_train, X_test = X.iloc[:split], X.iloc[split:]
+    y_train, y_test = y.iloc[:split], y.iloc[split:]
+    dates_train, dates_test = df[date_col].iloc[:split], df[date_col].iloc[split:]
 
-df = df.dropna(subset=features + [temp_col])
+    if len(X_train) == 0 or len(X_test) == 0:
+        raise ValueError("Not enough data to train and test!")
 
-X = df[features]
-y = df[temp_col]
+    model = RandomForestRegressor(
+        n_estimators=200,
+        max_depth=10,
+        random_state=42,
+        n_jobs=-1,
+    )
 
-# 7. Chronological train-test split
-split = int(len(df) * 0.8)
+    print("\nTraining model...")
+    model.fit(X_train, y_train)
 
-X_train = X.iloc[:split]
-X_test = X.iloc[split:]
+    y_pred = model.predict(X_test)
 
-y_train = y.iloc[:split]
-y_test = y.iloc[split:]
+    mae = float(mean_absolute_error(y_test, y_pred))
+    rmse = float(np.sqrt(mean_squared_error(y_test, y_pred)))
+    r2 = float(r2_score(y_test, y_pred))
 
-if len(X_train) == 0 or len(X_test) == 0:
-    raise ValueError("Not enough data to train and test!")
+    print("\n========== MODEL RESULTS ==========")
+    print("Training records:", len(X_train))
+    print("Testing records:", len(X_test))
+    print("MAE:", round(mae, 3))
+    print("RMSE:", round(rmse, 3))
+    print("R2 Score:", round(r2, 3))
 
-# 8. Train Random Forest model
-model = RandomForestRegressor(
-    n_estimators=200,
-    max_depth=10,
-    random_state=42
-)
-
-print("\nTraining model...")
-
-model.fit(X_train, y_train)
-
-# 9. Make predictions
-predictions = model.predict(X_test)
-
-# 10. Evaluate model
-mae = mean_absolute_error(y_test, predictions)
-rmse = np.sqrt(mean_squared_error(y_test, predictions))
-r2 = r2_score(y_test, predictions)
-
-print("\n========== MODEL RESULTS ==========")
-print("Training records:", len(X_train))
-print("Testing records:", len(X_test))
-print("MAE:", round(mae, 3))
-print("RMSE:", round(rmse, 3))
-print("R2 Score:", round(r2, 3))
-
-# 11. Save model
-artifact = {
-    "model": model,
-    "features": features,
-    "target": temp_col
-}
-
-joblib.dump(artifact, BASE_DIR / "weather_model.joblib")
-
-print("\nModel saved successfully!")
-print("File: weather_model.joblib")
-
-# 9. Evaluate the model
-y_pred = model.predict(X_test)
-comparison = pd.DataFrame({
-    "Actual": y_test,
-    "Predicted": y_pred
-})
-
-comparison.to_csv("actual_vs_predicted.csv", index=False)
-
-print("Comparison CSV saved!")
-
-mae = mean_absolute_error(y_test, y_pred)
-rmse = np.sqrt(mean_squared_error(y_test, y_pred))
-r2 = r2_score(y_test, y_pred)
-
-print("\nMODEL PERFORMANCE")
-print("MAE:", round(mae, 3))
-print("RMSE:", round(rmse, 3))
-print("R2 Score:", round(r2, 3))
-
-# 10. Save model
-joblib.dump(
-    {
+    artifact = {
         "model": model,
         "features": features,
-        "target": temp_col
-    },
-    BASE_DIR / "weather_model.joblib"
-)
+        "target": temp_col,
+        "metrics": {
+            "mae": round(mae, 3),
+            "rmse": round(rmse, 3),
+            "r2": round(r2, 3),
+        },
+        "feature_importances": {
+            feat: round(float(imp), 4)
+            for feat, imp in zip(features, model.feature_importances_)
+        },
+        "train_records": int(len(X_train)),
+        "test_records": int(len(X_test)),
+        "train_date_range": (
+            dates_train.iloc[0].strftime("%Y-%m-%d"),
+            dates_train.iloc[-1].strftime("%Y-%m-%d"),
+        ),
+        "test_date_range": (
+            dates_test.iloc[0].strftime("%Y-%m-%d"),
+            dates_test.iloc[-1].strftime("%Y-%m-%d"),
+        ),
+        "sklearn_version": sklearn.__version__,
+    }
 
-# 11. Save actual vs predicted values
-comparison = pd.DataFrame({
-    "Actual Temperature": y_test.values,
-    "Predicted Temperature": y_pred
-})
+    joblib.dump(artifact, base_dir / "weather_model.joblib", compress=3)
 
-comparison.to_csv(
-    BASE_DIR / "actual_vs_predicted.csv",
-    index=False
-)
+    comparison = pd.DataFrame(
+        {
+            "date": dates_test.dt.strftime("%Y-%m-%d").values,
+            "Actual Temperature": y_test.values,
+            "Predicted Temperature": y_pred,
+        }
+    )
+    comparison.to_csv(base_dir / "actual_vs_predicted.csv", index=False)
 
-print("\nModel saved successfully!")
-print("Comparison data saved successfully!")
+    print("\nModel saved successfully to weather_model.joblib!")
+    print("Comparison data saved successfully to actual_vs_predicted.csv!")
 
+
+if __name__ == "__main__":
+    main()
