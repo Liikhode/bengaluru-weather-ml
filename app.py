@@ -21,7 +21,8 @@ st.set_page_config(
 )
 
 # Dark-only UI polish: concentric border radius, staggered card entry,
-# rolling number feel, skeleton shimmer, hover grow, and prefers-reduced-motion.
+# NumberFlow-style per-digit wheel reels, comfort pills, mini error range bar,
+# skeleton shimmer, hover grow, and prefers-reduced-motion.
 st.markdown(
     """
     <style>
@@ -37,9 +38,29 @@ st.markdown(
         border-color: #38bdf8;
     }
 
+    [data-baseweb="tab-list"] {
+        gap: 6px;
+        border-bottom: 1px solid #1f2937;
+    }
+    [data-baseweb="tab"] {
+        background-color: transparent;
+        border-radius: 10px 10px 0 0;
+        padding: 8px 14px;
+        color: #9ca3af;
+        transition: color 0.18s ease, background-color 0.18s ease;
+    }
+    [data-baseweb="tab"]:hover {
+        color: #f3f4f6;
+        background-color: rgba(31, 41, 55, 0.5);
+    }
+    [data-baseweb="tab"][aria-selected="true"] {
+        color: #38bdf8;
+        background-color: rgba(17, 24, 39, 0.85);
+    }
+
     .forecast-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
         gap: 12px;
         margin: 12px 0 20px 0;
     }
@@ -51,53 +72,160 @@ st.markdown(
         text-align: center;
         transform-origin: center;
         transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-        animation: cardEnter 0.45s ease both;
+        animation: cardEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .forecast-card:hover {
         transform: scale(1.04);
         border-color: #38bdf8;
-        box-shadow: 0 8px 24px rgba(56, 189, 248, 0.16);
+        box-shadow: 0 8px 24px rgba(56, 189, 248, 0.18);
     }
     .forecast-card.tomorrow {
         border: 1.5px solid #22d3ee;
         background: linear-gradient(160deg, #0f172a 0%, #111827 100%);
-        box-shadow: 0 0 20px rgba(34, 211, 238, 0.14);
+        box-shadow: 0 0 24px rgba(34, 211, 238, 0.2), inset 0 0 12px rgba(34, 211, 238, 0.06);
     }
     .forecast-inner {
-        background: rgba(11, 15, 25, 0.55);
+        background: rgba(11, 15, 25, 0.65);
+        border: 1px solid rgba(31, 41, 55, 0.8);
         border-radius: 10px;
         padding: 10px 8px;
         margin-top: 8px;
     }
     .forecast-badge {
         display: inline-block;
-        font-size: 11px;
-        font-weight: 600;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
         color: #0b0f19;
         background: #22d3ee;
         border-radius: 999px;
-        padding: 2px 8px;
-        margin-bottom: 4px;
+        padding: 2px 9px;
+        margin-bottom: 5px;
     }
     .forecast-day {
         font-size: 13px;
         font-weight: 600;
-        color: #e5e7eb;
+        color: #f3f4f6;
     }
     .forecast-date {
         font-size: 11px;
         color: #9ca3af;
     }
+
+    /* NumberFlow-style per-digit vertical wheel */
     .forecast-temp {
-        font-size: 24px;
+        display: inline-flex;
+        align-items: baseline;
+        justify-content: center;
+        font-variant-numeric: tabular-nums;
+        font-size: 26px;
         font-weight: 700;
         color: #38bdf8;
-        animation: numRoll 0.5s ease both;
+        line-height: 1.15;
     }
+    .nf-digit-mask {
+        display: inline-block;
+        height: 1.15em;
+        line-height: 1.15em;
+        overflow: hidden;
+        vertical-align: bottom;
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+        mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    }
+    .nf-digit-reel {
+        display: flex;
+        flex-direction: column;
+        transform: translateY(calc(-1 * var(--digit, 0) * 1.15em));
+        animation: nfDigitSlide 0.75s cubic-bezier(0.22, 1, 0.36, 1) var(--digit-delay, 0ms) both;
+        will-change: transform;
+    }
+    .nf-digit-reel span {
+        display: block;
+        height: 1.15em;
+        line-height: 1.15em;
+    }
+    .nf-sep, .nf-unit {
+        display: inline-block;
+        line-height: 1.15em;
+    }
+    .nf-unit {
+        font-size: 16px;
+        font-weight: 600;
+        margin-left: 2px;
+        color: #7dd3fc;
+    }
+
+    /* Comfort pills */
+    .comfort-pill {
+        display: inline-block;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        border-radius: 999px;
+        padding: 2px 8px;
+        margin-top: 6px;
+    }
+    .comfort-cool {
+        background: rgba(56, 189, 248, 0.14);
+        color: #7dd3fc;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .comfort-pleasant {
+        background: rgba(52, 211, 153, 0.14);
+        color: #6ee7b7;
+        border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .comfort-warm {
+        background: rgba(251, 191, 36, 0.14);
+        color: #fcd34d;
+        border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
     .forecast-band {
         font-size: 11px;
         color: #9ca3af;
-        margin-top: 4px;
+        margin-top: 6px;
+    }
+
+    /* Mini error range bar */
+    .error-bar-track {
+        position: relative;
+        height: 6px;
+        background: #1f2937;
+        border-radius: 999px;
+        margin: 8px 4px 2px 4px;
+        overflow: hidden;
+    }
+    .error-bar-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), rgba(34, 211, 238, 0.85));
+        border-radius: 999px;
+    }
+    .error-bar-dot {
+        position: absolute;
+        top: 50%;
+        width: 6px;
+        height: 6px;
+        background: #f8fafc;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        box-shadow: 0 0 4px rgba(255, 255, 255, 0.7);
+    }
+
+    /* Skeleton shimmer */
+    .skeleton-card {
+        background: #111827;
+        border: 1px solid #1f2937;
+        border-radius: 16px;
+        padding: 14px;
+    }
+    .skeleton-inner {
+        background: rgba(11, 15, 25, 0.55);
+        border-radius: 10px;
+        padding: 12px 10px;
+        margin-top: 10px;
     }
     .skeleton-line {
         height: 12px;
@@ -111,9 +239,9 @@ st.markdown(
         from { opacity: 0; transform: translateY(10px) scale(0.98); }
         to   { opacity: 1; transform: translateY(0) scale(1); }
     }
-    @keyframes numRoll {
-        from { opacity: 0; transform: translateY(6px); }
-        to   { opacity: 1; transform: translateY(0); }
+    @keyframes nfDigitSlide {
+        from { transform: translateY(calc(-1 * var(--start-digit, 0) * 1.15em)); }
+        to   { transform: translateY(calc(-1 * var(--digit, 0) * 1.15em)); }
     }
     @keyframes shimmer {
         0% { background-position: 200% 0; }
@@ -121,11 +249,15 @@ st.markdown(
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .forecast-card, .forecast-temp, [data-testid="stMetric"], .skeleton-line {
+        .forecast-card,
+        .nf-digit-reel,
+        [data-testid="stMetric"],
+        .skeleton-line {
             animation: none !important;
             transition: none !important;
         }
-        .forecast-card:hover, [data-testid="stMetric"]:hover {
+        .forecast-card:hover,
+        [data-testid="stMetric"]:hover {
             transform: none !important;
         }
     }
@@ -225,6 +357,54 @@ def predict_next_7_days(
     return pd.DataFrame(rows)
 
 
+def get_comfort_pill(temp: float) -> tuple[str, str]:
+    """Return comfort label and CSS class for a predicted temperature."""
+    if temp < 22.0:
+        return "Cool", "comfort-cool"
+    if temp <= 23.0:
+        return "Pleasant", "comfort-pleasant"
+    return "Warm", "comfort-warm"
+
+
+def render_numberflow_temp(temp: float, base_delay_ms: int = 0) -> str:
+    """Render a NumberFlow-style per-digit vertical wheel temperature readout."""
+    digits_spans = "".join(f"<span>{d}</span>" for d in range(10))
+    parts = ['<div class="forecast-temp">']
+    for idx, ch in enumerate(f"{temp:.1f}"):
+        if ch.isdigit():
+            digit = int(ch)
+            start_digit = 9 if digit == 0 else 0
+            delay_ms = base_delay_ms + idx * 55
+            parts.append(
+                '<span class="nf-digit-mask">'
+                f'<span class="nf-digit-reel" style="--digit:{digit};--start-digit:{start_digit};--digit-delay:{delay_ms}ms;">'
+                f"{digits_spans}"
+                "</span></span>"
+            )
+        else:
+            parts.append(f'<span class="nf-sep">{ch}</span>')
+    parts.append('<span class="nf-unit">°C</span></div>')
+    return "".join(parts)
+
+
+def render_skeleton_cards(count: int = 7) -> str:
+    """Render a 7-card skeleton shimmer grid while refreshing live weather data."""
+    cards = ['<div class="forecast-grid">']
+    for _ in range(count):
+        cards.append(
+            '<div class="skeleton-card">'
+            '<div class="skeleton-line" style="width:55%;margin:0 auto 6px auto;"></div>'
+            '<div class="skeleton-line" style="width:70%;height:10px;margin:0 auto;"></div>'
+            '<div class="skeleton-inner">'
+            '<div class="skeleton-line" style="width:65%;height:24px;margin:0 auto 10px auto;"></div>'
+            '<div class="skeleton-line" style="width:85%;height:10px;margin:0 auto 8px auto;"></div>'
+            '<div class="skeleton-line" style="width:100%;height:6px;margin:0 auto;"></div>'
+            "</div></div>"
+        )
+    cards.append("</div>")
+    return "".join(cards)
+
+
 # Load artifacts
 bundle = load_bundle()
 metrics_data = load_metrics()
@@ -233,10 +413,13 @@ test_preds = load_test_predictions()
 # Sidebar controls
 st.sidebar.header("Data & Model Controls")
 refresh_clicked = st.sidebar.button("Refresh Live Open-Meteo Data", use_container_width=True)
+skeleton_slot = st.empty()
 if refresh_clicked:
     get_weather_data.clear()
+    skeleton_slot.markdown(render_skeleton_cards(), unsafe_allow_html=True)
 
 weather_df, data_source = get_weather_data(refresh=refresh_clicked)
+skeleton_slot.empty()
 
 model_choices = list(bundle["models"].keys())
 default_idx = model_choices.index(bundle["best_model_name"])
@@ -354,22 +537,48 @@ with tab_patterns:
                 st.info(finding)
 
 with tab_forecast:
-    st.subheader(f"7-Day Temperature Forecast ({selected_model})")
+    c_fc_hdr, c_fc_cmp = st.columns([1.5, 1.5])
+    with c_fc_hdr:
+        st.subheader(f"7-Day Temperature Forecast ({selected_model})")
+    with c_fc_cmp:
+        other_models = [m for m in model_choices if m != selected_model]
+        compare_models = st.multiselect(
+            "Compare with Model",
+            options=other_models,
+            default=[],
+            key="forecast_compare_models",
+            help="Overlay additional saved models on the 7-day forecast chart.",
+        )
+
+    global_min = float(forecast_df["Lower (°C)"].min())
+    global_max = float(forecast_df["Upper (°C)"].max())
+    span = max(global_max - global_min, 0.5)
 
     cards_html = ['<div class="forecast-grid">']
     for i, row in forecast_df.iterrows():
         is_tomorrow = i == 0
         cls = "forecast-card tomorrow" if is_tomorrow else "forecast-card"
         badge = '<div class="forecast-badge">TOMORROW</div>' if is_tomorrow else ""
-        delay = i * 60
+        delay = i * 65
+        comfort_label, comfort_cls = get_comfort_pill(row["Predicted (°C)"])
+        temp_html = render_numberflow_temp(row["Predicted (°C)"], base_delay_ms=delay)
+        left_pct = max(0.0, ((row["Lower (°C)"] - global_min) / span) * 100.0)
+        width_pct = max(8.0, ((row["Upper (°C)"] - row["Lower (°C)"]) / span) * 100.0)
+        dot_pct = min(100.0, max(0.0, ((row["Predicted (°C)"] - global_min) / span) * 100.0))
+
         cards_html.append(
             f'<div class="{cls}" style="animation-delay:{delay}ms;">'
             f"{badge}"
             f'<div class="forecast-day">{row["day_label"]}</div>'
             f'<div class="forecast-date">{row["date"].strftime("%b %d, %Y")}</div>'
             f'<div class="forecast-inner">'
-            f'<div class="forecast-temp">{row["Predicted (°C)"]:.1f}°C</div>'
+            f"{temp_html}"
+            f'<span class="comfort-pill {comfort_cls}">{comfort_label}</span>'
             f'<div class="forecast-band">±{row["Error (±°C)"]:.2f}°C ({row["Lower (°C)"]:.1f}–{row["Upper (°C)"]:.1f})</div>'
+            f'<div class="error-bar-track" title="Range: {row["Lower (°C)"]:.1f}–{row["Upper (°C)"]:.1f} °C">'
+            f'<div class="error-bar-fill" style="left:{left_pct:.1f}%;width:{width_pct:.1f}%;"></div>'
+            f'<div class="error-bar-dot" style="left:{dot_pct:.1f}%;"></div>'
+            f"</div>"
             f"</div></div>"
         )
     cards_html.append("</div>")
@@ -409,17 +618,44 @@ with tab_forecast:
         go.Scatter(
             x=forecast_df["date"],
             y=forecast_df["Predicted (°C)"],
-            name="7-Day Forecast",
+            name=f"{selected_model} Forecast",
             mode="lines+markers",
             line=dict(color="#22d3ee", width=2.8, dash="dash"),
         )
     )
+
+    compare_palette = ["#f59e0b", "#a78bfa", "#34d399", "#fb7185"]
+    compare_table = pd.DataFrame(
+        {
+            "Date": forecast_df["date"].dt.strftime("%Y-%m-%d"),
+            "Day": forecast_df["day_label"],
+            f"{selected_model} (°C)": forecast_df["Predicted (°C)"],
+        }
+    )
+    for idx, cmp_model in enumerate(compare_models):
+        cmp_df = predict_next_7_days(bundle, weather_df, cmp_model)
+        color = compare_palette[idx % len(compare_palette)]
+        fig_fc.add_trace(
+            go.Scatter(
+                x=cmp_df["date"],
+                y=cmp_df["Predicted (°C)"],
+                name=f"{cmp_model} Forecast",
+                mode="lines+markers",
+                line=dict(color=color, width=2.4, dash="dot"),
+            )
+        )
+        compare_table[f"{cmp_model} (°C)"] = cmp_df["Predicted (°C)"]
+
     fig_fc.update_layout(
         title="Recent Actuals & 7-Day Forecast with Validation Error Band",
         yaxis_title="°C",
         **analysis.DARK_LAYOUT,
     )
     st.plotly_chart(fig_fc, use_container_width=True)
+
+    if compare_models:
+        st.caption("Side-by-Side Model Forecast Comparison")
+        st.dataframe(compare_table, hide_index=True, use_container_width=True)
 
     st.download_button(
         "Download 7-Day Forecast CSV",

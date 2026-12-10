@@ -73,3 +73,19 @@ def test_streamlit_app_renders_cleanly() -> None:
     at.run()
     assert not at.exception
     assert any(m.label == "Tomorrow's Forecast" for m in at.metric)
+
+
+def test_streamlit_forecast_model_comparison() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(BASE_DIR / "app.py"), default_timeout=25)
+    at.run()
+    assert not at.exception
+
+    cmp_widget = at.multiselect(key="forecast_compare_models")
+    assert len(cmp_widget.options) >= 1
+    cmp_model = cmp_widget.options[0]
+
+    cmp_widget.select(cmp_model).run()
+    assert not at.exception
+    assert any(f"{cmp_model} (°C)" in df_el.value.columns for df_el in at.dataframe)
