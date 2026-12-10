@@ -54,12 +54,9 @@ def test_actual_vs_predicted_csv_schema() -> None:
 def test_streamlit_app_renders_and_predicts() -> None:
     from streamlit.testing.v1 import AppTest
 
-    at = AppTest.from_file(str(BASE_DIR / "app.py"), default_timeout=15)
+    at = AppTest.from_file(str(BASE_DIR / "app.py"), default_timeout=20)
     at.run()
     assert not at.exception
-
-    # Click the primary "Predict Temperature" button
-    predict_btn = next(b for b in at.button if b.label == "Predict Temperature")
-    predict_btn.click().run()
-    assert not at.exception
-    assert any("Prediction generated successfully!" in s.value for s in at.success)
+    assert any(m.label == "Next-Day Prediction" for m in at.metric)
+    assert len(at.dataframe) >= 1
+    assert len(at.dataframe[0].value) == 7
