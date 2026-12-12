@@ -198,6 +198,7 @@ def rainfall_pattern(df: pd.DataFrame) -> tuple[go.Figure, str]:
 
 def correlation_matrix(df: pd.DataFrame) -> tuple[go.Figure, str]:
     """Correlation heatmap across weather variables."""
+    data = _prep(df)
     cols = [
         c
         for c in [
@@ -209,9 +210,9 @@ def correlation_matrix(df: pd.DataFrame) -> tuple[go.Figure, str]:
             "wind_speed",
             "pressure",
         ]
-        if c in df.columns
+        if c in data.columns
     ]
-    corr = df[cols].corr().round(2)
+    corr = data[cols].corr().round(2)
 
     fig = px.imshow(
         corr,

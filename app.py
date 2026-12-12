@@ -403,14 +403,25 @@ st.markdown(
     .forecast-card:hover::after {
         border-color: #c6ff00;
     }
-    .forecast-card.tomorrow {
+    .forecast-card.selected {
         border: 1px solid #c6ff00;
         background: linear-gradient(165deg, #0c1410 0%, #0a0e14 65%);
-        box-shadow: 0 0 24px rgba(198, 255, 0, 0.14), inset 0 0 18px rgba(198, 255, 0, 0.05);
+        box-shadow: 0 0 24px rgba(198, 255, 0, 0.16), inset 0 0 18px rgba(198, 255, 0, 0.06);
     }
-    .forecast-card.tomorrow::before,
-    .forecast-card.tomorrow::after {
+    .forecast-card.selected::before,
+    .forecast-card.selected::after {
         border-color: #c6ff00;
+    }
+    .forecast-badge-subtle {
+        display: inline-block;
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #c6ff00;
+        border: 1px solid rgba(198, 255, 0, 0.45);
+        background: rgba(198, 255, 0, 0.08);
+        padding: 1px 7px;
+        margin-bottom: 5px;
     }
     .forecast-inner {
         background: rgba(5, 7, 10, 0.85);
@@ -1039,52 +1050,86 @@ with tab_forecast:
     global_max = float(forecast_df["High (°C)"].max())
     span = max(global_max - global_min, 0.5)
 
-    cards_html = ['<div class="forecast-grid">']
+    day_options = [
+        f"{row['day_label']} · {row['date'].strftime('%b %d')}"
+        for _, row in forecast_df.iterrows()
+    ]
+    if (
+        "forecast_timeline_idx" not in st.session_state
+        or st.session_state["forecast_timeline_idx"] >= len(day_options)
+    ):
+        st.session_state["forecast_timeline_idx"] = 0
+    if st.session_state.get("forecast_timeline_day") not in day_options:
+        st.session_state["forecast_timeline_day"] = day_options[
+            st.session_state["forecast_timeline_idx"]
+        ]
+
+    def _select_day_idx(idx: int) -> None:
+        st.session_state["forecast_timeline_idx"] = idx
+        st.session_state["forecast_timeline_day"] = day_options[idx]
+
+    def _sync_from_radio() -> None:
+        st.session_state["forecast_timeline_idx"] = day_options.index(
+            st.session_state["forecast_timeline_day"]
+        )
+
+    day_idx = int(st.session_state["forecast_timeline_idx"])
+
+    card_cols = st.columns(7, gap="small")
     for i, row in forecast_df.iterrows():
         is_tomorrow = i == 0
-        cls = "forecast-card tomorrow" if is_tomorrow else "forecast-card"
-        badge = '<div class="forecast-badge">TOMORROW</div>' if is_tomorrow else ""
-        delay = i * 70
+        is_selected = i == day_idx
+        cls = "forecast-card selected" if is_selected else "forecast-card"
+        if is_tomorrow and is_selected:
+            badge = '<div class="forecast-badge">TOMORROW</div>'
+        elif is_tomorrow:
+            badge = '<div class="forecast-badge-subtle">TOMORROW</div>'
+        else:
+            badge = ""
+        delay = i * 55
         comfort_label, comfort_cls = get_comfort_pill(row["Predicted (°C)"])
         temp_html = render_numberflow_temp(row["Predicted (°C)"], base_delay_ms=delay)
         left_pct = max(0.0, ((row["Low (°C)"] - global_min) / span) * 100.0)
         width_pct = max(8.0, ((row["High (°C)"] - row["Low (°C)"]) / span) * 100.0)
         dot_pct = min(100.0, max(0.0, ((row["Predicted (°C)"] - global_min) / span) * 100.0))
 
-        cards_html.append(
-            f'<div class="{cls}" style="animation-delay:{delay}ms;">'
-            f"{badge}"
-            f'<div class="forecast-day">{row["day_label"]}</div>'
-            f'<div class="forecast-date">{row["date"].strftime("%b %d, %Y")}</div>'
-            f'<div class="forecast-inner">'
-            f'<div class="forecast-sublabel">Daily Mean</div>'
-            f"{temp_html}"
-            f'<span class="comfort-pill {comfort_cls}">{comfort_label}</span>'
-            f'<div class="forecast-hl">{row["Low (°C)"]:.1f}° – {row["High (°C)"]:.1f}°C</div>'
-            f'<div class="error-bar-track" title="Predicted Low–High: {row["Low (°C)"]:.1f}–{row["High (°C)"]:.1f} °C">'
-            f'<div class="error-bar-fill" style="left:{left_pct:.1f}%;width:{width_pct:.1f}%;"></div>'
-            f'<div class="error-bar-dot" style="left:{dot_pct:.1f}%;"></div>'
-            f"</div>"
-            f'<div class="forecast-band">Error ±{row["Error (±°C)"]:.2f}°C</div>'
-            f"</div></div>"
-        )
-    cards_html.append("</div>")
-    st.markdown("".join(cards_html), unsafe_allow_html=True)
+        with card_cols[i]:
+            st.markdown(
+                f'<div class="{cls}" style="animation-delay:{delay}ms;margin-bottom:6px;">'
+                f"{badge}"
+                f'<div class="forecast-day">{row["day_label"]}</div>'
+                f'<div class="forecast-date">{row["date"].strftime("%b %d, %Y")}</div>'
+                f'<div class="forecast-inner">'
+                f'<div class="forecast-sublabel">Daily Mean</div>'
+                f"{temp_html}"
+                f'<span class="comfort-pill {comfort_cls}">{comfort_label}</span>'
+                f'<div class="forecast-hl">{row["Low (°C)"]:.1f}° – {row["High (°C)"]:.1f}°C</div>'
+                f'<div class="error-bar-track" title="Predicted Low–High: {row["Low (°C)"]:.1f}–{row["High (°C)"]:.1f} °C">'
+                f'<div class="error-bar-fill" style="left:{left_pct:.1f}%;width:{width_pct:.1f}%;"></div>'
+                f'<div class="error-bar-dot" style="left:{dot_pct:.1f}%;"></div>'
+                f"</div>"
+                f'<div class="forecast-band">Error ±{row["Error (±°C)"]:.2f}°C</div>'
+                f"</div></div>",
+                unsafe_allow_html=True,
+            )
+            btn_label = "● Active" if is_selected else "Inspect"
+            st.button(
+                btn_label,
+                key=f"select_fc_day_{i}",
+                on_click=_select_day_idx,
+                args=(i,),
+                use_container_width=True,
+            )
 
     # Day-specific Estimated Hourly Temperature Timeline
     st.markdown("---")
-    day_options = [
-        f"{row['day_label']} · {row['date'].strftime('%b %d')}"
-        for _, row in forecast_df.iterrows()
-    ]
     selected_day_label = st.radio(
         "Inspect Day Timeline",
         options=day_options,
-        index=0,
         horizontal=True,
         key="forecast_timeline_day",
+        on_change=_sync_from_radio,
     )
-    day_idx = day_options.index(selected_day_label)
     day_row = forecast_df.iloc[day_idx]
 
     tm1, tm2, tm3 = st.columns(3)
