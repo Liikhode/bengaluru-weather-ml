@@ -38,10 +38,7 @@ st.markdown(
         border-color: #38bdf8;
     }
 
-    /* Hard-lock Plotly SVG & Streamlit radio labels to dark mode */
-    .js-plotly-plot .plotly .main-svg {
-        background-color: #0b0f19 !important;
-    }
+    /* Keep Plotly plot/legend backgrounds dark without covering stacked SVG layers */
     .js-plotly-plot .plotly .bglayer rect.bg,
     .js-plotly-plot .plotly .legend rect.bg {
         fill: #111827 !important;
