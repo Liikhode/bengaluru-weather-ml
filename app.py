@@ -65,37 +65,42 @@ st.markdown(
         margin-top: 6px;
     }
 
-    [data-baseweb="tab-list"] {
+    [role="tablist"] {
         gap: 6px;
         border-bottom: 1px solid #1f2937;
     }
-    [data-baseweb="tab"] {
+    [role="tab"] {
         background-color: transparent;
         border-radius: 10px 10px 0 0;
         padding: 8px 14px;
         color: #9ca3af;
         transition: color 0.18s ease, background-color 0.18s ease;
     }
-    [data-baseweb="tab"]:hover {
+    [role="tab"]:hover {
         color: #f3f4f6;
         background-color: rgba(31, 41, 55, 0.5);
     }
-    [data-baseweb="tab"][aria-selected="true"] {
+    [role="tab"][aria-selected="true"] {
         color: #38bdf8;
         background-color: rgba(17, 24, 39, 0.85);
     }
 
+    [data-testid="stMetricValue"] {
+        font-size: clamp(1.2rem, 1.55vw, 1.75rem);
+        white-space: nowrap;
+    }
+
     .forecast-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 10px;
         margin: 12px 0 20px 0;
     }
     .forecast-card {
         background: #111827;
         border: 1px solid #1f2937;
         border-radius: 16px;
-        padding: 14px;
+        padding: 12px 10px;
         text-align: center;
         transform-origin: center;
         transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
@@ -490,7 +495,7 @@ tab_overview, tab_patterns, tab_forecast, tab_models = st.tabs(
 )
 
 with tab_overview:
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3, k4 = st.columns([1, 1, 1, 1.35])
     k1.metric(
         "Latest Recorded Temp",
         f"{latest_row['temperature']:.1f} °C",
