@@ -49,8 +49,8 @@ def test_analysis_charts_and_findings() -> None:
         fig, finding = fn(df)
         assert len(fig.data) >= 1
         assert isinstance(finding, str) and len(finding) > 15
-        assert fig.layout.plot_bgcolor == "#111827"
-        assert fig.layout.paper_bgcolor == "#0b0f19"
+        assert fig.layout.plot_bgcolor == "#0a0e14"
+        assert fig.layout.paper_bgcolor == "#05070a"
 
 
 def test_saved_models_and_metrics() -> None:

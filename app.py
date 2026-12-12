@@ -9,139 +9,400 @@ import streamlit as st
 
 import analysis
 from data import DATA_PATH, load_or_fetch_weather
-from train import build_supervised_dataset
 
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
 
 st.set_page_config(
-    page_title="Bengaluru Weather AI",
-    page_icon="🌦️",
+    page_title="BLR // WEATHER RADAR",
+    page_icon="📡",
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
-# Dark-only UI polish: concentric border radius, staggered card entry,
-# NumberFlow-style per-digit wheel reels, comfort pills, mini error range bar,
-# skeleton shimmer, hover grow, and prefers-reduced-motion.
+# Brutalist Radar / Flight-Deck HUD CSS:
+# - Obsidian #05070a canvas with subtle drifting radar grid backdrop
+# - Hidden default Streamlit chrome for full-bleed HUD presence
+# - Kinetic horizontal marquee ticker (pauses on hover)
+# - Animated conic-gradient radar sweep dial
+# - Aggressive spring-slam card entrances + 3D perspective hover tilt
+# - NumberFlow-style per-digit vertical wheel reels
+# - Strict prefers-reduced-motion compliance
 st.markdown(
     """
     <style>
-    [data-testid="stMetric"] {
-        background-color: #111827;
-        border: 1px solid #1f2937;
-        border-radius: 14px;
-        padding: 12px 16px;
-        transition: transform 0.2s ease, border-color 0.2s ease;
-    }
-    [data-testid="stMetric"]:hover {
-        transform: scale(1.02);
-        border-color: #38bdf8;
+    :root, html, body {
+        color-scheme: dark;
+        scroll-behavior: smooth;
     }
 
-    /* Keep Plotly plot/legend backgrounds dark without covering stacked SVG layers */
+    /* Strip default Streamlit chrome */
+    [data-testid="stHeader"],
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    #MainMenu,
+    footer {
+        display: none !important;
+    }
+
+    .stApp {
+        background-color: #05070a !important;
+        color: #e2e8f0;
+        font-family: 'JetBrains Mono', 'IBM Plex Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
+        overflow-x: hidden;
+    }
+
+    /* Subtle drifting atmospheric radar grid backdrop */
+    .stApp::before {
+        content: "";
+        position: fixed;
+        inset: -64px;
+        pointer-events: none;
+        z-index: 0;
+        background-image:
+            linear-gradient(rgba(198, 255, 0, 0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(198, 255, 0, 0.035) 1px, transparent 1px);
+        background-size: 48px 48px;
+        animation: gridDrift 28s linear infinite;
+    }
+    .block-container {
+        position: relative;
+        z-index: 1;
+        padding-top: 1.1rem !important;
+        padding-bottom: 2.5rem !important;
+        max-width: 1440px !important;
+    }
+
+    /* Keep Plotly plot/legend dark without covering stacked SVG layers */
     .js-plotly-plot .plotly .bglayer rect.bg,
     .js-plotly-plot .plotly .legend rect.bg {
-        fill: #111827 !important;
+        fill: #0a0e14 !important;
     }
     .js-plotly-plot .plotly .legend rect.bg {
-        stroke: #1f2937 !important;
+        stroke: #1e293b !important;
     }
     [data-testid="stRadio"] label,
     [data-testid="stRadio"] p {
-        color: #e5e7eb !important;
-    }
-    .forecast-sublabel {
-        font-size: 9px;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #6b7280;
-        margin-bottom: 2px;
-    }
-    .forecast-hl {
-        font-size: 12px;
-        font-weight: 600;
-        color: #e5e7eb;
-        margin-top: 6px;
+        color: #e2e8f0 !important;
+        font-family: inherit !important;
+        font-size: 12px !important;
+        letter-spacing: 0.06em;
     }
 
+    /* Brutalist HUD Hero Banner */
+    .hud-hero {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        background: linear-gradient(125deg, #070b10 0%, #0b1118 65%, #0e1612 100%);
+        border: 1px solid #1e293b;
+        border-left: 4px solid #c6ff00;
+        border-radius: 2px;
+        padding: 18px 24px;
+        margin-bottom: 0;
+        overflow: hidden;
+        animation: hudPanIn 0.55s cubic-bezier(0.16, 1.28, 0.3, 1) both;
+    }
+    .hud-hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 3px,
+            rgba(198, 255, 0, 0.015) 4px
+        );
+        pointer-events: none;
+    }
+    .hud-station {
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #c6ff00;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 6px;
+    }
+    .hud-pulse {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: #c6ff00;
+        box-shadow: 0 0 12px #c6ff00;
+        animation: radarPulse 1.6s ease-in-out infinite;
+    }
+    .hud-title {
+        font-size: clamp(1.7rem, 3.2vw, 2.75rem);
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1.02;
+        color: #f8fafc;
+        text-transform: uppercase;
+        margin: 0;
+    }
+    .hud-sub {
+        font-size: 12px;
+        color: #94a3b8;
+        margin-top: 6px;
+        letter-spacing: 0.04em;
+    }
+
+    /* Animated conic radar sweep dial */
+    .radar-dial {
+        flex-shrink: 0;
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        border: 1px solid rgba(198, 255, 0, 0.45);
+        position: relative;
+        background:
+            radial-gradient(circle, transparent 28%, rgba(198, 255, 0, 0.18) 29%, transparent 30%),
+            radial-gradient(circle, transparent 58%, rgba(198, 255, 0, 0.18) 59%, transparent 60%),
+            linear-gradient(rgba(198, 255, 0, 0.14) 1px, transparent 1px) center / 100% 1px no-repeat,
+            linear-gradient(90deg, rgba(198, 255, 0, 0.14) 1px, transparent 1px) center / 1px 100% no-repeat,
+            #05070a;
+        overflow: hidden;
+        box-shadow: 0 0 24px rgba(198, 255, 0, 0.08), inset 0 0 18px rgba(198, 255, 0, 0.08);
+    }
+    .radar-dial::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(from 0deg, rgba(198, 255, 0, 0.45) 0deg, rgba(198, 255, 0, 0.08) 42deg, transparent 70deg);
+        animation: radarSweep 3.2s linear infinite;
+    }
+    .radar-dial::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 6px;
+        height: 6px;
+        transform: translate(-50%, -50%);
+        background: #c6ff00;
+        box-shadow: 0 0 8px #c6ff00;
+    }
+
+    /* Smooth horizontal kinetic marquee ticker */
+    .hud-ticker-wrap {
+        border: 1px solid #1e293b;
+        border-top: none;
+        background: #0a0e14;
+        overflow: hidden;
+        white-space: nowrap;
+        margin-bottom: 14px;
+        padding: 7px 0;
+    }
+    .hud-ticker {
+        display: inline-block;
+        animation: tickerPan 34s linear infinite;
+        will-change: transform;
+    }
+    .hud-ticker-wrap:hover .hud-ticker {
+        animation-play-state: paused;
+    }
+    .ticker-item {
+        display: inline-block;
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        color: #94a3b8;
+        margin-right: 36px;
+        text-transform: uppercase;
+    }
+    .ticker-val {
+        color: #c6ff00;
+        font-weight: 700;
+    }
+    .ticker-amber {
+        color: #ff9f0a;
+        font-weight: 700;
+    }
+    .ticker-cyan {
+        color: #00e5ff;
+        font-weight: 700;
+    }
+
+    /* Brutalist sharp KPI metric boxes */
+    [data-testid="stMetric"] {
+        background: #0a0e14;
+        border: 1px solid #1e293b;
+        border-top: 2px solid #334155;
+        border-radius: 2px;
+        padding: 14px 16px;
+        transition: transform 0.2s cubic-bezier(0.16, 1.35, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+        animation: hudSlam 0.5s cubic-bezier(0.16, 1.35, 0.3, 1) both;
+    }
+    [data-testid="stMetric"]:hover {
+        transform: perspective(700px) translateY(-3px) scale(1.025);
+        border-top-color: #c6ff00;
+        border-color: rgba(198, 255, 0, 0.55);
+        box-shadow: 0 10px 28px rgba(198, 255, 0, 0.08);
+    }
+    [data-testid="stMetricLabel"] p {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 10px !important;
+        color: #94a3b8 !important;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: clamp(1.25rem, 1.6vw, 1.85rem);
+        font-weight: 800;
+        color: #f8fafc;
+        white-space: nowrap;
+        letter-spacing: -0.02em;
+    }
+
+    /* Sharp HUD tabs */
     [role="tablist"] {
-        gap: 6px;
-        border-bottom: 1px solid #1f2937;
+        gap: 4px;
+        border-bottom: 1px solid #1e293b;
+        margin-bottom: 12px;
     }
     [role="tab"] {
-        background-color: transparent;
-        border-radius: 10px 10px 0 0;
-        padding: 8px 14px;
-        color: #9ca3af;
-        transition: color 0.18s ease, background-color 0.18s ease;
+        background: transparent;
+        border: 1px solid transparent;
+        border-bottom: none;
+        border-radius: 2px 2px 0 0;
+        padding: 9px 16px;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 11px;
+        font-weight: 700;
+        transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
     }
     [role="tab"]:hover {
-        color: #f3f4f6;
-        background-color: rgba(31, 41, 55, 0.5);
+        color: #e2e8f0;
+        background: rgba(198, 255, 0, 0.05);
     }
     [role="tab"][aria-selected="true"] {
-        color: #38bdf8;
-        background-color: rgba(17, 24, 39, 0.85);
+        color: #c6ff00 !important;
+        background: #0a0e14;
+        border-color: #1e293b;
+        border-top: 2px solid #c6ff00;
     }
 
-    [data-testid="stMetricValue"] {
-        font-size: clamp(1.2rem, 1.55vw, 1.75rem);
-        white-space: nowrap;
+    /* Sharp buttons & inputs */
+    .stButton > button, .stDownloadButton > button {
+        border-radius: 2px !important;
+        border: 1px solid #334155 !important;
+        background: #0a0e14 !important;
+        color: #e2e8f0 !important;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-size: 11px !important;
+        font-weight: 700 !important;
+        transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        border-color: #c6ff00 !important;
+        color: #c6ff00 !important;
+        transform: translateY(-1px);
     }
 
+    /* 7-Day Forecast Flight-Deck Strip (spring-slam + 3D perspective hover tilt) */
     .forecast-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
         gap: 10px;
-        margin: 12px 0 20px 0;
+        margin: 14px 0 22px 0;
+        perspective: 1100px;
     }
     .forecast-card {
-        background: #111827;
-        border: 1px solid #1f2937;
-        border-radius: 16px;
-        padding: 12px 10px;
+        position: relative;
+        background: #0a0e14;
+        border: 1px solid #1e293b;
+        border-radius: 2px;
+        padding: 13px 10px;
         text-align: center;
+        transform-style: preserve-3d;
         transform-origin: center;
-        transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
-        animation: cardEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+        transition:
+            transform 0.28s cubic-bezier(0.16, 1.35, 0.3, 1),
+            border-color 0.2s ease,
+            box-shadow 0.24s ease;
+        animation: hudSlam 0.56s cubic-bezier(0.16, 1.35, 0.3, 1) both;
+    }
+    .forecast-card::before,
+    .forecast-card::after {
+        content: "";
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        border-color: #334155;
+        border-style: solid;
+        transition: border-color 0.2s ease;
+    }
+    .forecast-card::before {
+        top: -1px;
+        left: -1px;
+        border-width: 2px 0 0 2px;
+    }
+    .forecast-card::after {
+        bottom: -1px;
+        right: -1px;
+        border-width: 0 2px 2px 0;
     }
     .forecast-card:hover {
-        transform: scale(1.04);
-        border-color: #38bdf8;
-        box-shadow: 0 8px 24px rgba(56, 189, 248, 0.18);
+        transform: perspective(900px) rotateX(4deg) rotateY(-4deg) translateZ(14px) scale(1.045);
+        border-color: #c6ff00;
+        box-shadow: 0 14px 32px rgba(198, 255, 0, 0.14);
+        z-index: 4;
+    }
+    .forecast-card:hover::before,
+    .forecast-card:hover::after {
+        border-color: #c6ff00;
     }
     .forecast-card.tomorrow {
-        border: 1.5px solid #22d3ee;
-        background: linear-gradient(160deg, #0f172a 0%, #111827 100%);
-        box-shadow: 0 0 24px rgba(34, 211, 238, 0.2), inset 0 0 12px rgba(34, 211, 238, 0.06);
+        border: 1px solid #c6ff00;
+        background: linear-gradient(165deg, #0c1410 0%, #0a0e14 65%);
+        box-shadow: 0 0 24px rgba(198, 255, 0, 0.14), inset 0 0 18px rgba(198, 255, 0, 0.05);
+    }
+    .forecast-card.tomorrow::before,
+    .forecast-card.tomorrow::after {
+        border-color: #c6ff00;
     }
     .forecast-inner {
-        background: rgba(11, 15, 25, 0.65);
-        border: 1px solid rgba(31, 41, 55, 0.8);
-        border-radius: 10px;
-        padding: 10px 8px;
+        background: rgba(5, 7, 10, 0.85);
+        border: 1px solid #16202e;
+        border-radius: 0px;
+        padding: 10px 7px;
         margin-top: 8px;
     }
     .forecast-badge {
         display: inline-block;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        color: #0b0f19;
-        background: #22d3ee;
-        border-radius: 999px;
-        padding: 2px 9px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        color: #05070a;
+        background: #c6ff00;
+        border-radius: 0px;
+        padding: 2px 8px;
         margin-bottom: 5px;
     }
     .forecast-day {
-        font-size: 13px;
-        font-weight: 600;
-        color: #f3f4f6;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #f8fafc;
     }
     .forecast-date {
-        font-size: 11px;
-        color: #9ca3af;
+        font-size: 10px;
+        letter-spacing: 0.06em;
+        color: #64748b;
+    }
+    .forecast-sublabel {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 2px;
     }
 
     /* NumberFlow-style per-digit vertical wheel */
@@ -151,8 +412,8 @@ st.markdown(
         justify-content: center;
         font-variant-numeric: tabular-nums;
         font-size: 26px;
-        font-weight: 700;
-        color: #38bdf8;
+        font-weight: 800;
+        color: #c6ff00;
         line-height: 1.15;
     }
     .nf-digit-mask {
@@ -168,7 +429,7 @@ st.markdown(
         display: flex;
         flex-direction: column;
         transform: translateY(calc(-1 * var(--digit, 0) * 1.15em));
-        animation: nfDigitSlide 0.75s cubic-bezier(0.22, 1, 0.36, 1) var(--digit-delay, 0ms) both;
+        animation: nfDigitSlide 0.8s cubic-bezier(0.16, 1.25, 0.3, 1) var(--digit-delay, 0ms) both;
         will-change: transform;
     }
     .nf-digit-reel span {
@@ -181,106 +442,134 @@ st.markdown(
         line-height: 1.15em;
     }
     .nf-unit {
-        font-size: 16px;
-        font-weight: 600;
+        font-size: 13px;
+        font-weight: 700;
         margin-left: 2px;
-        color: #7dd3fc;
+        color: #94a3b8;
     }
 
-    /* Comfort pills */
     .comfort-pill {
         display: inline-block;
-        font-size: 10px;
-        font-weight: 600;
-        letter-spacing: 0.03em;
-        border-radius: 999px;
-        padding: 2px 8px;
-        margin-top: 6px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        border-radius: 0px;
+        padding: 2px 7px;
+        margin-top: 5px;
     }
     .comfort-cool {
-        background: rgba(56, 189, 248, 0.14);
-        color: #7dd3fc;
-        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #00e5ff;
+        border: 1px solid rgba(0, 229, 255, 0.45);
+        background: rgba(0, 229, 255, 0.08);
     }
     .comfort-pleasant {
-        background: rgba(52, 211, 153, 0.14);
-        color: #6ee7b7;
-        border: 1px solid rgba(52, 211, 153, 0.35);
+        color: #c6ff00;
+        border: 1px solid rgba(198, 255, 0, 0.45);
+        background: rgba(198, 255, 0, 0.08);
     }
     .comfort-warm {
-        background: rgba(251, 191, 36, 0.14);
-        color: #fcd34d;
-        border: 1px solid rgba(251, 191, 36, 0.35);
+        color: #ff9f0a;
+        border: 1px solid rgba(255, 159, 10, 0.5);
+        background: rgba(255, 159, 10, 0.1);
     }
 
-    .forecast-band {
+    .forecast-hl {
         font-size: 11px;
-        color: #9ca3af;
+        font-weight: 700;
+        color: #f1f5f9;
         margin-top: 6px;
+        letter-spacing: 0.02em;
     }
-
-    /* Mini error range bar */
+    .forecast-band {
+        font-size: 9px;
+        color: #64748b;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        margin-top: 5px;
+    }
     .error-bar-track {
         position: relative;
-        height: 6px;
-        background: #1f2937;
-        border-radius: 999px;
-        margin: 8px 4px 2px 4px;
-        overflow: hidden;
+        height: 4px;
+        background: #16202e;
+        margin-top: 6px;
+        overflow: visible;
     }
     .error-bar-fill {
         position: absolute;
         top: 0;
-        bottom: 0;
-        background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), rgba(34, 211, 238, 0.85));
-        border-radius: 999px;
+        height: 100%;
+        background: linear-gradient(90deg, #00e5ff, #c6ff00, #ff9f0a);
     }
     .error-bar-dot {
         position: absolute;
-        top: 50%;
-        width: 6px;
-        height: 6px;
+        top: -3px;
+        width: 3px;
+        height: 10px;
+        transform: translateX(-50%);
         background: #f8fafc;
-        border-radius: 50%;
-        transform: translate(-50%, -50%);
-        box-shadow: 0 0 4px rgba(255, 255, 255, 0.7);
+        box-shadow: 0 0 8px #c6ff00;
     }
 
-    /* Skeleton shimmer */
+    /* Skeleton loader */
     .skeleton-card {
-        background: #111827;
-        border: 1px solid #1f2937;
-        border-radius: 16px;
-        padding: 14px;
+        background: #0a0e14;
+        border: 1px solid #1e293b;
+        padding: 13px 10px;
     }
     .skeleton-inner {
-        background: rgba(11, 15, 25, 0.55);
-        border-radius: 10px;
-        padding: 12px 10px;
-        margin-top: 10px;
+        border: 1px solid #16202e;
+        padding: 10px 7px;
+        margin-top: 8px;
     }
     .skeleton-line {
-        height: 12px;
-        border-radius: 6px;
-        background: linear-gradient(90deg, #1f2937 25%, #374151 50%, #1f2937 75%);
+        height: 10px;
+        background: linear-gradient(90deg, #0f172a 25%, #1e293b 50%, #0f172a 75%);
         background-size: 200% 100%;
-        animation: shimmer 1.4s infinite;
+        animation: shimmer 1.2s infinite;
     }
 
-    @keyframes cardEnter {
-        from { opacity: 0; transform: translateY(10px) scale(0.98); }
-        to   { opacity: 1; transform: translateY(0) scale(1); }
+    /* Keyframes */
+    @keyframes gridDrift {
+        0%   { transform: translate(0, 0); }
+        100% { transform: translate(48px, 48px); }
+    }
+    @keyframes radarSweep {
+        0%   { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+    @keyframes radarPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50%      { opacity: 0.35; transform: scale(0.75); }
+    }
+    @keyframes tickerPan {
+        0%   { transform: translateX(0%); }
+        100% { transform: translateX(-50%); }
+    }
+    @keyframes hudPanIn {
+        from { opacity: 0; transform: translateX(-18px); }
+        to   { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes hudSlam {
+        0%   { opacity: 0; transform: translateY(22px) scale(0.92); }
+        70%  { opacity: 1; transform: translateY(-3px) scale(1.015); }
+        100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     @keyframes nfDigitSlide {
         from { transform: translateY(calc(-1 * var(--start-digit, 0) * 1.15em)); }
         to   { transform: translateY(calc(-1 * var(--digit, 0) * 1.15em)); }
     }
     @keyframes shimmer {
-        0% { background-position: 200% 0; }
+        0%   { background-position: 200% 0; }
         100% { background-position: -200% 0; }
     }
 
     @media (prefers-reduced-motion: reduce) {
+        .stApp::before,
+        .radar-dial::before,
+        .hud-pulse,
+        .hud-hero,
+        .hud-ticker,
         .forecast-card,
         .nf-digit-reel,
         [data-testid="stMetric"],
@@ -332,9 +621,7 @@ def predict_next_7_days(
     bundle: dict, df: pd.DataFrame, model_name: str
 ) -> pd.DataFrame:
     """Build causal features from the latest 30+ days and predict t+1..t+7."""
-    # Build features on the tail so we have >= 30 days of lag/rolling history
     recent = df.tail(60).copy().reset_index(drop=True)
-    # Build features without dropping the latest anchor row (shift(-7) only used for training)
     doy = recent["date"].dt.day_of_year
     recent["sin_doy"] = np.sin(2 * np.pi * doy / 365.25)
     recent["cos_doy"] = np.cos(2 * np.pi * doy / 365.25)
@@ -371,7 +658,6 @@ def predict_next_7_days(
     anchor_date = recent["date"].iloc[-1]
     val_mae = bundle["val_mae_by_day"]
 
-    # Predict Daily High (max_temperature) and Daily Low (min_temperature) if available
     high_preds = None
     low_preds = None
     if "high_model" in bundle and "low_model" in bundle:
@@ -386,7 +672,6 @@ def predict_next_7_days(
         p = float(preds[h])
         hi = float(high_preds[h]) if high_preds is not None else p + err
         lo = float(low_preds[h]) if low_preds is not None else p - err
-        # Ensure sensible Low <= Mean <= High ordering
         lo = min(lo, p)
         hi = max(hi, p)
         rows.append(
@@ -407,10 +692,10 @@ def predict_next_7_days(
 def get_comfort_pill(temp: float) -> tuple[str, str]:
     """Return comfort label and CSS class for a predicted temperature."""
     if temp < 22.0:
-        return "Cool", "comfort-cool"
+        return "COOL", "comfort-cool"
     if temp <= 23.0:
-        return "Pleasant", "comfort-pleasant"
-    return "Warm", "comfort-warm"
+        return "PLEASANT", "comfort-pleasant"
+    return "WARM", "comfort-warm"
 
 
 def render_numberflow_temp(temp: float, base_delay_ms: int = 0) -> str:
@@ -441,11 +726,11 @@ def render_skeleton_cards(count: int = 7) -> str:
         cards.append(
             '<div class="skeleton-card">'
             '<div class="skeleton-line" style="width:55%;margin:0 auto 6px auto;"></div>'
-            '<div class="skeleton-line" style="width:70%;height:10px;margin:0 auto;"></div>'
+            '<div class="skeleton-line" style="width:70%;height:8px;margin:0 auto;"></div>'
             '<div class="skeleton-inner">'
             '<div class="skeleton-line" style="width:65%;height:24px;margin:0 auto 10px auto;"></div>'
-            '<div class="skeleton-line" style="width:85%;height:10px;margin:0 auto 8px auto;"></div>'
-            '<div class="skeleton-line" style="width:100%;height:6px;margin:0 auto;"></div>'
+            '<div class="skeleton-line" style="width:85%;height:8px;margin:0 auto 8px auto;"></div>'
+            '<div class="skeleton-line" style="width:100%;height:4px;margin:0 auto;"></div>'
             "</div></div>"
         )
     cards.append("</div>")
@@ -457,39 +742,83 @@ bundle = load_bundle()
 metrics_data = load_metrics()
 test_preds = load_test_predictions()
 
-# Sidebar controls
-st.sidebar.header("Data & Model Controls")
-refresh_clicked = st.sidebar.button("Refresh Live Open-Meteo Data", use_container_width=True)
-skeleton_slot = st.empty()
-if refresh_clicked:
-    get_weather_data.clear()
-    skeleton_slot.markdown(render_skeleton_cards(), unsafe_allow_html=True)
-
-weather_df, data_source = get_weather_data(refresh=refresh_clicked)
-skeleton_slot.empty()
-
+# Prepare state for data refresh skeleton
 model_choices = list(bundle["models"].keys())
 default_idx = model_choices.index(bundle["best_model_name"])
-selected_model = st.sidebar.selectbox("Forecast Model", options=model_choices, index=default_idx)
+selected_model = st.session_state.get("hud_model_select", model_choices[default_idx])
 
-st.sidebar.caption(f"Data source: `{data_source}`")
-st.sidebar.caption(
-    f"Coverage: {weather_df['date'].min().strftime('%Y-%m-%d')} → "
-    f"{weather_df['date'].max().strftime('%Y-%m-%d')} ({len(weather_df):,} days)"
-)
+refresh_clicked = st.session_state.get("_trigger_refresh", False)
+if refresh_clicked:
+    get_weather_data.clear()
+    st.session_state["_trigger_refresh"] = False
 
-# Compute 7-day forecast from latest saved/live data
+weather_df, data_source = get_weather_data(refresh=refresh_clicked)
 forecast_df = predict_next_7_days(bundle, weather_df, selected_model)
 latest_row = weather_df.iloc[-1]
 best_overall = metrics_data["best_overall"]
 best_mae = metrics_data["results"][best_overall]["test"]["overall_mae"]
 
-# Header
-st.title("🌦️ Bengaluru Weather AI")
-st.caption(
-    "15-Year Weather Pattern Analysis & 7-Day Temperature Forecasting (Open-Meteo + scikit-learn + Plotly)."
+# Hero Banner
+signal_label = "LIVE SYNC" if data_source == "live" else "ARCHIVE CSV"
+st.markdown(
+    f"""
+    <div class="hud-hero">
+      <div>
+        <div class="hud-station">
+          <span class="hud-pulse"></span>
+          <span>BLR // 12.9716°N 77.5946°E // ALT 920M // SIGNAL: {signal_label}</span>
+        </div>
+        <h1 class="hud-title">Bengaluru Weather Radar</h1>
+        <div class="hud-sub">
+          15-YEAR TELEMETRY ARCHIVE ({weather_df['date'].min().strftime('%Y-%m-%d')} → {weather_df['date'].max().strftime('%Y-%m-%d')})
+          · {len(weather_df):,} DAILY RECORDS · ZERO-LEAKAGE 7-DAY FORECAST
+        </div>
+      </div>
+      <div class="radar-dial" aria-hidden="true"></div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
+# Kinetic Horizontal Marquee Ticker
+ticker_items = [
+    f'<span class="ticker-item">LATEST <span class="ticker-val">{latest_row["temperature"]:.1f}°C</span> ({latest_row["date"].strftime("%Y-%m-%d")})</span>',
+    f'<span class="ticker-item">TOMORROW MEAN <span class="ticker-val">{forecast_df["Predicted (°C)"].iloc[0]:.1f}°C</span></span>',
+    f'<span class="ticker-item">SWING <span class="ticker-cyan">{forecast_df["Low (°C)"].iloc[0]:.1f}°</span>–<span class="ticker-amber">{forecast_df["High (°C)"].iloc[0]:.1f}°C</span></span>',
+    f'<span class="ticker-item">HUMIDITY <span class="ticker-cyan">{latest_row["humidity"]:.0f}%</span></span>',
+    f'<span class="ticker-item">WIND <span class="ticker-val">{latest_row["wind_speed"]:.1f} KM/H</span></span>',
+    f'<span class="ticker-item">PRESSURE <span class="ticker-val">{latest_row.get("pressure", 912.0):.1f} HPA</span></span>',
+    f'<span class="ticker-item">15Y RECORD <span class="ticker-cyan">{weather_df["temperature"].min():.1f}°C</span> / <span class="ticker-amber">{weather_df["temperature"].max():.1f}°C</span></span>',
+    f'<span class="ticker-item">BEST MODEL <span class="ticker-val">{best_overall.upper()} ({best_mae:.3f}°C MAE)</span></span>',
+]
+ticker_html = "".join(ticker_items) * 2
+st.markdown(
+    f'<div class="hud-ticker-wrap"><div class="hud-ticker">{ticker_html}</div></div>',
+    unsafe_allow_html=True,
+)
+
+# Compact Inline HUD Control Strip
+ctrl1, ctrl2, ctrl3 = st.columns([1.8, 1.0, 2.2])
+with ctrl1:
+    selected_model = st.selectbox(
+        "Forecast Model",
+        options=model_choices,
+        index=default_idx,
+        key="hud_model_select",
+        label_visibility="collapsed",
+    )
+    forecast_df = predict_next_7_days(bundle, weather_df, selected_model)
+with ctrl2:
+    if st.button("↻ Sync Live Open-Meteo", use_container_width=True):
+        st.session_state["_trigger_refresh"] = True
+        st.rerun()
+with ctrl3:
+    st.caption(
+        f"ACTIVE ENGINE: **{selected_model.upper()}** · SOURCE: `{data_source}` · "
+        f"CHECKPOINT: `{latest_row['date'].strftime('%Y-%m-%d')}`"
+    )
+
+# Tabs
 tab_overview, tab_patterns, tab_forecast, tab_models = st.tabs(
     ["Overview", "Patterns", "7-Day Forecast", "Model Comparison"]
 )
@@ -511,10 +840,14 @@ with tab_overview:
 
     c_hdr, c_win, c_dl = st.columns([2, 1.2, 1])
     with c_hdr:
-        st.subheader("Current & Historical Temperature Range")
+        st.subheader("CURRENT & HISTORICAL TEMPERATURE RANGE")
     with c_win:
         window = st.radio(
-            "Range", options=["90D", "1Y", "All 15Y"], index=0, horizontal=True, label_visibility="collapsed"
+            "Range",
+            options=["90D", "1Y", "All 15Y"],
+            index=0,
+            horizontal=True,
+            label_visibility="collapsed",
         )
 
     max_dt = weather_df["date"].max()
@@ -540,7 +873,7 @@ with tab_overview:
             x=view_df["date"],
             y=view_df["max_temperature"],
             name="Max Temp",
-            line=dict(width=0),
+            line=dict(color="rgba(255, 159, 10, 0.35)", width=1),
             showlegend=False,
         )
     )
@@ -550,8 +883,8 @@ with tab_overview:
             y=view_df["min_temperature"],
             name="Min–Max Range",
             fill="tonexty",
-            fillcolor="rgba(56, 189, 248, 0.18)",
-            line=dict(width=0),
+            fillcolor="rgba(198, 255, 0, 0.10)",
+            line=dict(color="rgba(0, 229, 255, 0.35)", width=1),
         )
     )
     fig_ov.add_trace(
@@ -559,14 +892,14 @@ with tab_overview:
             x=view_df["date"],
             y=view_df["temperature"],
             name="Mean Temp",
-            line=dict(color="#38bdf8", width=2.2),
+            line=dict(color="#c6ff00", width=2.4),
         )
     )
     fig_ov.update_layout(yaxis_title="°C", **analysis.DARK_LAYOUT)
     st.plotly_chart(fig_ov, use_container_width=True, theme=None)
 
 with tab_patterns:
-    st.subheader("15-Year Weather Pattern Analysis")
+    st.subheader("15-YEAR WEATHER PATTERN ANALYSIS")
     chart_fns = [
         analysis.long_term_trend,
         analysis.monthly_seasonal_averages,
@@ -586,7 +919,7 @@ with tab_patterns:
 with tab_forecast:
     c_fc_hdr, c_fc_cmp = st.columns([1.5, 1.5])
     with c_fc_hdr:
-        st.subheader(f"7-Day Temperature Forecast ({selected_model})")
+        st.subheader(f"7-DAY TELEMETRY FORECAST // {selected_model.upper()}")
     with c_fc_cmp:
         other_models = [m for m in model_choices if m != selected_model]
         compare_models = st.multiselect(
@@ -598,8 +931,8 @@ with tab_forecast:
         )
 
     st.caption(
-        "Card headlines show the **24-hour Daily Mean** (cool nights + warm afternoons, lower than midday phone readings). "
-        "The **Low – High** range is the predicted overnight-to-afternoon swing; **Error ±MAE** is the model's validation uncertainty."
+        "Headlines show the **24-hour Daily Mean** (cool nights + warm afternoons, lower than midday phone readings). "
+        "**Low – High** is the predicted overnight-to-afternoon swing; **ERROR ±MAE** is the validation uncertainty."
     )
 
     global_min = float(forecast_df["Low (°C)"].min())
@@ -611,7 +944,7 @@ with tab_forecast:
         is_tomorrow = i == 0
         cls = "forecast-card tomorrow" if is_tomorrow else "forecast-card"
         badge = '<div class="forecast-badge">TOMORROW</div>' if is_tomorrow else ""
-        delay = i * 65
+        delay = i * 70
         comfort_label, comfort_cls = get_comfort_pill(row["Predicted (°C)"])
         temp_html = render_numberflow_temp(row["Predicted (°C)"], base_delay_ms=delay)
         left_pct = max(0.0, ((row["Low (°C)"] - global_min) / span) * 100.0)
@@ -646,7 +979,7 @@ with tab_forecast:
             y=recent_21["temperature"],
             name="Recent Actual Mean",
             mode="lines+markers",
-            line=dict(color="#60a5fa", width=2.2),
+            line=dict(color="#00e5ff", width=2.2),
         )
     )
     fig_fc.add_trace(
@@ -654,7 +987,7 @@ with tab_forecast:
             x=forecast_df["date"],
             y=forecast_df["High (°C)"],
             name="Predicted High",
-            line=dict(color="rgba(245, 158, 11, 0.7)", width=1.2, dash="dot"),
+            line=dict(color="rgba(255, 159, 10, 0.75)", width=1.4, dash="dot"),
         )
     )
     fig_fc.add_trace(
@@ -663,8 +996,8 @@ with tab_forecast:
             y=forecast_df["Low (°C)"],
             name="Predicted Low–High Range",
             fill="tonexty",
-            fillcolor="rgba(245, 158, 11, 0.14)",
-            line=dict(color="rgba(96, 165, 250, 0.7)", width=1.2, dash="dot"),
+            fillcolor="rgba(198, 255, 0, 0.12)",
+            line=dict(color="rgba(0, 229, 255, 0.75)", width=1.4, dash="dot"),
         )
     )
     fig_fc.add_trace(
@@ -673,11 +1006,11 @@ with tab_forecast:
             y=forecast_df["Predicted (°C)"],
             name=f"{selected_model} Mean",
             mode="lines+markers",
-            line=dict(color="#22d3ee", width=2.8, dash="dash"),
+            line=dict(color="#c6ff00", width=2.8, dash="dash"),
         )
     )
 
-    compare_palette = ["#f59e0b", "#a78bfa", "#34d399", "#fb7185"]
+    compare_palette = ["#ff9f0a", "#ff3b30", "#a78bfa", "#38bdf8"]
     compare_table = pd.DataFrame(
         {
             "Date": forecast_df["date"].dt.strftime("%Y-%m-%d"),
@@ -700,14 +1033,14 @@ with tab_forecast:
         compare_table[f"{cmp_model} (°C)"] = cmp_df["Predicted (°C)"]
 
     fig_fc.update_layout(
-        title="Recent Actuals & 7-Day Forecast with Predicted Low–High Range",
+        title="RECENT ACTUALS & 7-DAY FORECAST // LOW–HIGH RANGE",
         yaxis_title="°C",
         **analysis.DARK_LAYOUT,
     )
     st.plotly_chart(fig_fc, use_container_width=True, theme=None)
 
     if compare_models:
-        st.caption("Side-by-Side Model Forecast Comparison")
+        st.caption("SIDE-BY-SIDE MODEL COMPARISON")
         st.dataframe(compare_table, hide_index=True, use_container_width=True)
 
     st.download_button(
@@ -720,7 +1053,7 @@ with tab_forecast:
     )
 
 with tab_models:
-    st.subheader("Model Comparison (2-Year Holdout Test Set)")
+    st.subheader("MODEL COMPARISON // 2-YEAR HOLDOUT TEST SET")
 
     summary_rows = []
     horizon_rows = []
@@ -746,7 +1079,11 @@ with tab_models:
         fig_hor.add_trace(
             go.Scatter(x=sub["Forecast Day"], y=sub["MAE (°C)"], name=name, mode="lines+markers")
         )
-    fig_hor.update_layout(title="Test MAE by Forecast Horizon (Day 1 → Day 7)", yaxis_title="MAE (°C)", **analysis.DARK_LAYOUT)
+    fig_hor.update_layout(
+        title="TEST MAE BY FORECAST HORIZON (DAY 1 → DAY 7)",
+        yaxis_title="MAE (°C)",
+        **analysis.DARK_LAYOUT,
+    )
     st.plotly_chart(fig_hor, use_container_width=True, theme=None)
 
     c_act, c_res = st.columns(2)
@@ -757,7 +1094,7 @@ with tab_models:
                 x=test_preds["date"],
                 y=test_preds["Actual Temperature"],
                 name="Actual",
-                line=dict(color="#f59e0b", width=1.8),
+                line=dict(color="#ff9f0a", width=1.8),
             )
         )
         fig_act.add_trace(
@@ -765,17 +1102,25 @@ with tab_models:
                 x=test_preds["date"],
                 y=test_preds["Predicted Temperature"],
                 name=f"Predicted ({metrics_data['best_ml_model']})",
-                line=dict(color="#38bdf8", width=1.8),
+                line=dict(color="#c6ff00", width=1.8),
             )
         )
-        fig_act.update_layout(title="Test Set: Actual vs. Predicted (Day 1)", yaxis_title="°C", **analysis.DARK_LAYOUT)
+        fig_act.update_layout(
+            title="TEST SET: ACTUAL VS. PREDICTED (DAY 1)",
+            yaxis_title="°C",
+            **analysis.DARK_LAYOUT,
+        )
         st.plotly_chart(fig_act, use_container_width=True, theme=None)
 
     with c_res:
-        colors = ["#34d399" if v >= 0 else "#f87171" for v in test_preds["Residual (°C)"]]
+        colors = ["#c6ff00" if v >= 0 else "#ff3b30" for v in test_preds["Residual (°C)"]]
         fig_res = go.Figure(
             go.Bar(x=test_preds["date"], y=test_preds["Residual (°C)"], marker_color=colors, name="Residual")
         )
-        fig_res.add_hline(y=0, line_color="#9ca3af")
-        fig_res.update_layout(title="Test Set Residuals (Actual − Predicted)", yaxis_title="°C", **analysis.DARK_LAYOUT)
+        fig_res.add_hline(y=0, line_color="#64748b")
+        fig_res.update_layout(
+            title="TEST SET RESIDUALS (ACTUAL − PREDICTED)",
+            yaxis_title="°C",
+            **analysis.DARK_LAYOUT,
+        )
         st.plotly_chart(fig_res, use_container_width=True, theme=None)

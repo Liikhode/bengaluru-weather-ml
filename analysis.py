@@ -5,18 +5,18 @@ import plotly.graph_objects as go
 
 DARK_LAYOUT = dict(
     template="plotly_dark",
-    paper_bgcolor="#0b0f19",
-    plot_bgcolor="#111827",
-    font=dict(color="#f3f4f6"),
+    paper_bgcolor="#05070a",
+    plot_bgcolor="#0a0e14",
+    font=dict(color="#e2e8f0", family="Consolas, 'SFMono-Regular', Menlo, monospace"),
     legend=dict(
-        bgcolor="#111827",
-        bordercolor="#1f2937",
+        bgcolor="#0a0e14",
+        bordercolor="#1e293b",
         borderwidth=1,
-        font=dict(color="#f3f4f6"),
+        font=dict(color="#e2e8f0", size=11),
     ),
-    xaxis=dict(gridcolor="#1f2937", linecolor="#374151", zerolinecolor="#374151"),
-    yaxis=dict(gridcolor="#1f2937", linecolor="#374151", zerolinecolor="#374151"),
-    margin=dict(l=40, r=20, t=50, b=40),
+    xaxis=dict(gridcolor="#16202e", linecolor="#334155", zerolinecolor="#334155"),
+    yaxis=dict(gridcolor="#16202e", linecolor="#334155", zerolinecolor="#334155"),
+    margin=dict(l=44, r=20, t=48, b=40),
 )
 
 MONTH_ORDER = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
