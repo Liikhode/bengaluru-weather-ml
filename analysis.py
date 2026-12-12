@@ -5,9 +5,11 @@ import plotly.graph_objects as go
 
 DARK_LAYOUT = dict(
     template="plotly_dark",
-    paper_bgcolor="rgba(0,0,0,0)",
-    plot_bgcolor="rgba(17,24,39,0.5)",
+    paper_bgcolor="#0b0f19",
+    plot_bgcolor="#111827",
     font=dict(color="#f3f4f6"),
+    xaxis=dict(gridcolor="#1f2937", linecolor="#374151", zerolinecolor="#374151"),
+    yaxis=dict(gridcolor="#1f2937", linecolor="#374151", zerolinecolor="#374151"),
     margin=dict(l=40, r=20, t=50, b=40),
 )
 
@@ -16,6 +18,7 @@ MONTH_ORDER = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "O
 
 def _prep(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
+    out.columns = [c.strip() for c in out.columns]
     out["date"] = pd.to_datetime(out["date"])
     return out.sort_values("date").reset_index(drop=True)
 

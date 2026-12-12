@@ -516,7 +516,7 @@ with tab_overview:
         )
     )
     fig_ov.update_layout(yaxis_title="°C", **analysis.DARK_LAYOUT)
-    st.plotly_chart(fig_ov, use_container_width=True)
+    st.plotly_chart(fig_ov, use_container_width=True, theme=None)
 
 with tab_patterns:
     st.subheader("15-Year Weather Pattern Analysis")
@@ -533,7 +533,7 @@ with tab_patterns:
         for col, fn in zip([col_a, col_b], chart_fns[idx : idx + 2]):
             with col:
                 fig, finding = fn(weather_df)
-                st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True, theme=None)
                 st.info(finding)
 
 with tab_forecast:
@@ -651,7 +651,7 @@ with tab_forecast:
         yaxis_title="°C",
         **analysis.DARK_LAYOUT,
     )
-    st.plotly_chart(fig_fc, use_container_width=True)
+    st.plotly_chart(fig_fc, use_container_width=True, theme=None)
 
     if compare_models:
         st.caption("Side-by-Side Model Forecast Comparison")
@@ -694,7 +694,7 @@ with tab_models:
             go.Scatter(x=sub["Forecast Day"], y=sub["MAE (°C)"], name=name, mode="lines+markers")
         )
     fig_hor.update_layout(title="Test MAE by Forecast Horizon (Day 1 → Day 7)", yaxis_title="MAE (°C)", **analysis.DARK_LAYOUT)
-    st.plotly_chart(fig_hor, use_container_width=True)
+    st.plotly_chart(fig_hor, use_container_width=True, theme=None)
 
     c_act, c_res = st.columns(2)
     with c_act:
@@ -716,7 +716,7 @@ with tab_models:
             )
         )
         fig_act.update_layout(title="Test Set: Actual vs. Predicted (Day 1)", yaxis_title="°C", **analysis.DARK_LAYOUT)
-        st.plotly_chart(fig_act, use_container_width=True)
+        st.plotly_chart(fig_act, use_container_width=True, theme=None)
 
     with c_res:
         colors = ["#34d399" if v >= 0 else "#f87171" for v in test_preds["Residual (°C)"]]
@@ -725,4 +725,4 @@ with tab_models:
         )
         fig_res.add_hline(y=0, line_color="#9ca3af")
         fig_res.update_layout(title="Test Set Residuals (Actual − Predicted)", yaxis_title="°C", **analysis.DARK_LAYOUT)
-        st.plotly_chart(fig_res, use_container_width=True)
+        st.plotly_chart(fig_res, use_container_width=True, theme=None)

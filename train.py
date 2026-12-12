@@ -31,6 +31,7 @@ def build_supervised_dataset(
 ) -> tuple[pd.DataFrame, np.ndarray, pd.Series, list[str]]:
     """Build strictly causal features (<= t) and 7-day future targets (t+1 .. t+7)."""
     data = df.copy()
+    data.columns = [c.strip() for c in data.columns]
     data["date"] = pd.to_datetime(data["date"])
     data = data.sort_values("date").reset_index(drop=True)
 

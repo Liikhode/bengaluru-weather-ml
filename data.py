@@ -136,6 +136,7 @@ def load_or_fetch_weather(
             raise RuntimeError(f"Failed to fetch Open-Meteo data and no CSV exists: {exc}") from exc
 
     df = pd.read_csv(csv_path)
+    df.columns = [c.strip() for c in df.columns]
     df["date"] = pd.to_datetime(df["date"]).dt.date
     return df, "cached_csv"
 
