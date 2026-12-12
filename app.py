@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 import analysis
 from data import DATA_PATH, load_or_fetch_weather
@@ -1067,6 +1068,7 @@ with tab_forecast:
     def _select_day_idx(idx: int) -> None:
         st.session_state["forecast_timeline_idx"] = idx
         st.session_state["forecast_timeline_day"] = day_options[idx]
+        st.session_state["_scroll_to_timeline"] = True
 
     def _sync_from_radio() -> None:
         st.session_state["forecast_timeline_idx"] = day_options.index(
@@ -1122,7 +1124,26 @@ with tab_forecast:
             )
 
     # Day-specific Estimated Hourly Temperature Timeline
-    st.markdown("---")
+    st.markdown(
+        '<div id="timeline-section" style="scroll-margin-top: 16px;"></div>'
+        '<hr style="border:none;border-top:1px solid #1e293b;margin:14px 0 18px 0;" />',
+        unsafe_allow_html=True,
+    )
+    if st.session_state.pop("_scroll_to_timeline", False):
+        components.html(
+            """
+            <script>
+            setTimeout(() => {
+              const target = window.parent.document.getElementById("timeline-section");
+              if (target) {
+                const reduce = window.parent.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+              }
+            }, 120);
+            </script>
+            """,
+            height=0,
+        )
     selected_day_label = st.radio(
         "Inspect Day Timeline",
         options=day_options,
