@@ -151,28 +151,38 @@ st.markdown(
         letter-spacing: 0.04em;
     }
 
-    /* Animated conic radar sweep dial */
+    /* Fixed clockwise radar sweep dial with leading-edge beam & pulsing blips */
     .radar-dial {
         flex-shrink: 0;
-        width: 84px;
-        height: 84px;
+        width: 88px;
+        height: 88px;
         border-radius: 50%;
-        border: 1px solid rgba(198, 255, 0, 0.45);
+        border: 1px solid rgba(198, 255, 0, 0.5);
         position: relative;
         background:
-            radial-gradient(circle, transparent 28%, rgba(198, 255, 0, 0.18) 29%, transparent 30%),
-            radial-gradient(circle, transparent 58%, rgba(198, 255, 0, 0.18) 59%, transparent 60%),
-            linear-gradient(rgba(198, 255, 0, 0.14) 1px, transparent 1px) center / 100% 1px no-repeat,
-            linear-gradient(90deg, rgba(198, 255, 0, 0.14) 1px, transparent 1px) center / 1px 100% no-repeat,
+            radial-gradient(circle, transparent 28%, rgba(198, 255, 0, 0.2) 29%, transparent 30%),
+            radial-gradient(circle, transparent 58%, rgba(198, 255, 0, 0.2) 59%, transparent 60%),
+            linear-gradient(rgba(198, 255, 0, 0.16) 1px, transparent 1px) center / 100% 1px no-repeat,
+            linear-gradient(90deg, rgba(198, 255, 0, 0.16) 1px, transparent 1px) center / 1px 100% no-repeat,
             #05070a;
         overflow: hidden;
-        box-shadow: 0 0 24px rgba(198, 255, 0, 0.08), inset 0 0 18px rgba(198, 255, 0, 0.08);
+        box-shadow: 0 0 26px rgba(198, 255, 0, 0.1), inset 0 0 18px rgba(198, 255, 0, 0.08);
     }
     .radar-dial::before {
         content: "";
         position: absolute;
         inset: 0;
-        background: conic-gradient(from 0deg, rgba(198, 255, 0, 0.45) 0deg, rgba(198, 255, 0, 0.08) 42deg, transparent 70deg);
+        border-radius: 50%;
+        /* Fade trails BEHIND the leading bright beam at 72deg for accurate clockwise sweep */
+        background: conic-gradient(
+            from 0deg,
+            transparent 0deg,
+            rgba(198, 255, 0, 0.04) 22deg,
+            rgba(198, 255, 0, 0.18) 54deg,
+            rgba(198, 255, 0, 0.42) 69.5deg,
+            rgba(198, 255, 0, 0.96) 71deg,
+            transparent 72deg
+        );
         animation: radarSweep 3.2s linear infinite;
     }
     .radar-dial::after {
@@ -182,9 +192,45 @@ st.markdown(
         left: 50%;
         width: 6px;
         height: 6px;
+        border-radius: 50%;
         transform: translate(-50%, -50%);
         background: #c6ff00;
+        box-shadow: 0 0 10px #c6ff00;
+        z-index: 3;
+    }
+    .radar-blip {
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #c6ff00;
         box-shadow: 0 0 8px #c6ff00;
+        z-index: 2;
+        animation: blipPing 3.2s ease-out infinite;
+    }
+    .radar-blip.b1 { top: 26%; left: 66%; animation-delay: 0.2s; }
+    .radar-blip.b2 { top: 68%; left: 32%; animation-delay: 1.8s; }
+
+    /* Smooth animated dropdowns (BaseWeb popovers & listboxes) */
+    [data-baseweb="select"] > div {
+        transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
+        border-radius: 2px !important;
+    }
+    [data-baseweb="select"] > div:hover {
+        border-color: rgba(198, 255, 0, 0.55) !important;
+    }
+    [data-baseweb="popover"],
+    [data-baseweb="menu"],
+    [role="listbox"] {
+        border-radius: 2px !important;
+        animation: dropdownReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+        transform-origin: top center !important;
+    }
+    [role="option"] {
+        transition: background-color 0.16s ease, color 0.16s ease, padding-left 0.16s ease !important;
+    }
+    [role="option"]:hover {
+        padding-left: 18px !important;
     }
 
     /* Smooth horizontal kinetic marquee ticker */
@@ -564,14 +610,28 @@ st.markdown(
         100% { background-position: -200% 0; }
     }
 
+    @keyframes blipPing {
+        0%   { opacity: 0; transform: scale(0.5); }
+        18%  { opacity: 1; transform: scale(1.25); }
+        70%  { opacity: 0.25; transform: scale(1); }
+        100% { opacity: 0; transform: scale(0.8); }
+    }
+    @keyframes dropdownReveal {
+        from { opacity: 0; transform: translateY(-6px) scaleY(0.95); }
+        to   { opacity: 1; transform: translateY(0) scaleY(1); }
+    }
     @media (prefers-reduced-motion: reduce) {
         .stApp::before,
         .radar-dial::before,
+        .radar-blip,
         .hud-pulse,
         .hud-hero,
         .hud-ticker,
         .forecast-card,
         .nf-digit-reel,
+        [data-baseweb="popover"],
+        [data-baseweb="menu"],
+        [role="listbox"],
         [data-testid="stMetric"],
         .skeleton-line {
             animation: none !important;
@@ -689,6 +749,43 @@ def predict_next_7_days(
     return pd.DataFrame(rows)
 
 
+def build_hourly_timeline(low_c: float, mean_c: float, high_c: float) -> pd.DataFrame:
+    """Build an estimated 24-hour diurnal curve anchored to predicted Low, Mean, and High."""
+    hours = np.arange(24, dtype=float)
+    t_min = 5.5   # ~5:30 AM coolest point
+    t_max = 14.5  # ~2:30 PM warmest point
+
+    norm = np.zeros_like(hours)
+    for idx, h in enumerate(hours):
+        if t_min <= h <= t_max:
+            # Warming phase (9 hours): smooth half-sine ramp from 0 -> 1
+            frac = (h - t_min) / (t_max - t_min)
+            norm[idx] = 0.5 - 0.5 * np.cos(np.pi * frac)
+        else:
+            # Cooling phase (15 hours): smooth cosine decay from 1 -> 0
+            elapsed = h - t_max if h > t_max else (24.0 - t_max) + h
+            frac = elapsed / (24.0 - (t_max - t_min))
+            norm[idx] = 0.5 + 0.5 * np.cos(np.pi * frac)
+
+    # Gently tune curve shape so 24h average aligns closely with predicted Daily Mean
+    span = max(high_c - low_c, 0.1)
+    target_norm_mean = float(np.clip((mean_c - low_c) / span, 0.25, 0.75))
+    best_gamma = 1.0
+    best_err = 999.0
+    for gamma in np.linspace(0.55, 1.85, 27):
+        err = abs(float(np.mean(np.power(np.clip(norm, 0.0, 1.0), gamma))) - target_norm_mean)
+        if err < best_err:
+            best_err = err
+            best_gamma = float(gamma)
+
+    temps = low_c + span * np.power(np.clip(norm, 0.0, 1.0), best_gamma)
+    labels = [
+        f"{12 if h % 12 == 0 else int(h % 12)} {'AM' if h < 12 else 'PM'}"
+        for h in hours
+    ]
+    return pd.DataFrame({"hour": hours.astype(int), "label": labels, "temp": np.round(temps, 1)})
+
+
 def get_comfort_pill(temp: float) -> tuple[str, str]:
     """Return comfort label and CSS class for a predicted temperature."""
     if temp < 22.0:
@@ -774,7 +871,10 @@ st.markdown(
           · {len(weather_df):,} DAILY RECORDS · ZERO-LEAKAGE 7-DAY FORECAST
         </div>
       </div>
-      <div class="radar-dial" aria-hidden="true"></div>
+      <div class="radar-dial" aria-hidden="true">
+        <span class="radar-blip b1"></span>
+        <span class="radar-blip b2"></span>
+      </div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -970,6 +1070,97 @@ with tab_forecast:
         )
     cards_html.append("</div>")
     st.markdown("".join(cards_html), unsafe_allow_html=True)
+
+    # Day-specific Estimated Hourly Temperature Timeline
+    st.markdown("---")
+    day_options = [
+        f"{row['day_label']} · {row['date'].strftime('%b %d')}"
+        for _, row in forecast_df.iterrows()
+    ]
+    selected_day_label = st.radio(
+        "Inspect Day Timeline",
+        options=day_options,
+        index=0,
+        horizontal=True,
+        key="forecast_timeline_day",
+    )
+    day_idx = day_options.index(selected_day_label)
+    day_row = forecast_df.iloc[day_idx]
+
+    tm1, tm2, tm3 = st.columns(3)
+    tm1.metric("Predicted Low (~5:30 AM)", f"{day_row['Low (°C)']:.1f} °C")
+    tm2.metric("Predicted Daily Mean", f"{day_row['Predicted (°C)']:.1f} °C")
+    tm3.metric("Predicted High (~2:30 PM)", f"{day_row['High (°C)']:.1f} °C")
+
+    hourly_df = build_hourly_timeline(
+        float(day_row["Low (°C)"]),
+        float(day_row["Predicted (°C)"]),
+        float(day_row["High (°C)"]),
+    )
+    fig_hr = go.Figure()
+    fig_hr.add_trace(
+        go.Scatter(
+            x=hourly_df["label"],
+            y=hourly_df["temp"],
+            name="Estimated Temp",
+            mode="lines+markers",
+            line=dict(color="#c6ff00", width=2.8, shape="spline"),
+            marker=dict(size=6, color="#c6ff00"),
+            fill="tozeroy",
+            fillcolor="rgba(198, 255, 0, 0.08)",
+            hovertemplate="%{x}: <b>%{y:.1f} °C</b><extra></extra>",
+        )
+    )
+    lo_pt = hourly_df.loc[hourly_df["temp"].idxmin()]
+    hi_pt = hourly_df.loc[hourly_df["temp"].idxmax()]
+    fig_hr.add_trace(
+        go.Scatter(
+            x=[lo_pt["label"]],
+            y=[lo_pt["temp"]],
+            name=f"Low ({lo_pt['temp']:.1f}°C)",
+            mode="markers+text",
+            text=[f"LOW {lo_pt['temp']:.1f}°"],
+            textposition="bottom center",
+            marker=dict(size=10, color="#00e5ff", line=dict(color="#05070a", width=1.5)),
+            textfont=dict(color="#00e5ff", size=11),
+        )
+    )
+    fig_hr.add_trace(
+        go.Scatter(
+            x=[hi_pt["label"]],
+            y=[hi_pt["temp"]],
+            name=f"High ({hi_pt['temp']:.1f}°C)",
+            mode="markers+text",
+            text=[f"HIGH {hi_pt['temp']:.1f}°"],
+            textposition="top center",
+            marker=dict(size=10, color="#ff9f0a", line=dict(color="#05070a", width=1.5)),
+            textfont=dict(color="#ff9f0a", size=11),
+        )
+    )
+    fig_hr.add_hline(
+        y=float(day_row["Predicted (°C)"]),
+        line_dash="dot",
+        line_color="rgba(148, 163, 184, 0.45)",
+        annotation_text=f"Mean {day_row['Predicted (°C)']:.1f}°C",
+        annotation_font_color="#94a3b8",
+    )
+    fig_hr.update_layout(
+        title=f"ESTIMATED HOURLY CURVE // {selected_day_label.upper()} (FROM MODEL LOW / MEAN / HIGH)",
+        yaxis_title="°C",
+        xaxis_title="Local Time (IST)",
+        yaxis=dict(
+            range=[float(day_row["Low (°C)"]) - 1.5, float(day_row["High (°C)"]) + 1.5],
+            gridcolor="#16202e",
+            linecolor="#334155",
+            zerolinecolor="#334155",
+        ),
+        **{k: v for k, v in analysis.DARK_LAYOUT.items() if k != "yaxis"},
+    )
+    st.plotly_chart(fig_hr, use_container_width=True, theme=None)
+    st.caption(
+        "Estimated hourly timeline synthesized from the daily model's predicted Low (~5:30 AM), Mean, and High (~2:30 PM) — not direct hourly API readings."
+    )
+    st.markdown("---")
 
     recent_21 = weather_df.tail(21)
     fig_fc = go.Figure()
