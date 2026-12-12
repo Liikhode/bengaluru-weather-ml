@@ -38,6 +38,36 @@ st.markdown(
         border-color: #38bdf8;
     }
 
+    /* Hard-lock Plotly SVG & Streamlit radio labels to dark mode */
+    .js-plotly-plot .plotly .main-svg {
+        background-color: #0b0f19 !important;
+    }
+    .js-plotly-plot .plotly .bglayer rect.bg,
+    .js-plotly-plot .plotly .legend rect.bg {
+        fill: #111827 !important;
+    }
+    .js-plotly-plot .plotly .legend rect.bg {
+        stroke: #1f2937 !important;
+    }
+    [data-testid="stRadio"] label,
+    [data-testid="stRadio"] p {
+        color: #e5e7eb !important;
+    }
+    .forecast-sublabel {
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #6b7280;
+        margin-bottom: 2px;
+    }
+    .forecast-hl {
+        font-size: 12px;
+        font-weight: 600;
+        color: #e5e7eb;
+        margin-top: 6px;
+    }
+
     [data-baseweb="tab-list"] {
         gap: 6px;
         border-bottom: 1px solid #1f2937;
@@ -339,16 +369,31 @@ def predict_next_7_days(
     anchor_date = recent["date"].iloc[-1]
     val_mae = bundle["val_mae_by_day"]
 
+    # Predict Daily High (max_temperature) and Daily Low (min_temperature) if available
+    high_preds = None
+    low_preds = None
+    if "high_model" in bundle and "low_model" in bundle:
+        scaled_latest_X = bundle["scaler"].transform(recent[feature_cols].iloc[[-1]])
+        high_preds = bundle["high_model"].predict(scaled_latest_X)[0]
+        low_preds = bundle["low_model"].predict(scaled_latest_X)[0]
+
     rows = []
     for h in range(len(preds)):
         d = anchor_date + pd.Timedelta(days=h + 1)
         err = float(val_mae[h])
         p = float(preds[h])
+        hi = float(high_preds[h]) if high_preds is not None else p + err
+        lo = float(low_preds[h]) if low_preds is not None else p - err
+        # Ensure sensible Low <= Mean <= High ordering
+        lo = min(lo, p)
+        hi = max(hi, p)
         rows.append(
             {
                 "date": d,
                 "day_label": "Tomorrow" if h == 0 else d.strftime("%a"),
                 "Predicted (°C)": round(p, 2),
+                "Low (°C)": round(lo, 1),
+                "High (°C)": round(hi, 1),
                 "Lower (°C)": round(p - err, 2),
                 "Upper (°C)": round(p + err, 2),
                 "Error (±°C)": round(err, 2),
@@ -550,8 +595,13 @@ with tab_forecast:
             help="Overlay additional saved models on the 7-day forecast chart.",
         )
 
-    global_min = float(forecast_df["Lower (°C)"].min())
-    global_max = float(forecast_df["Upper (°C)"].max())
+    st.caption(
+        "Card headlines show the **24-hour Daily Mean** (cool nights + warm afternoons, lower than midday phone readings). "
+        "The **Low – High** range is the predicted overnight-to-afternoon swing; **Error ±MAE** is the model's validation uncertainty."
+    )
+
+    global_min = float(forecast_df["Low (°C)"].min())
+    global_max = float(forecast_df["High (°C)"].max())
     span = max(global_max - global_min, 0.5)
 
     cards_html = ['<div class="forecast-grid">']
@@ -562,8 +612,8 @@ with tab_forecast:
         delay = i * 65
         comfort_label, comfort_cls = get_comfort_pill(row["Predicted (°C)"])
         temp_html = render_numberflow_temp(row["Predicted (°C)"], base_delay_ms=delay)
-        left_pct = max(0.0, ((row["Lower (°C)"] - global_min) / span) * 100.0)
-        width_pct = max(8.0, ((row["Upper (°C)"] - row["Lower (°C)"]) / span) * 100.0)
+        left_pct = max(0.0, ((row["Low (°C)"] - global_min) / span) * 100.0)
+        width_pct = max(8.0, ((row["High (°C)"] - row["Low (°C)"]) / span) * 100.0)
         dot_pct = min(100.0, max(0.0, ((row["Predicted (°C)"] - global_min) / span) * 100.0))
 
         cards_html.append(
@@ -572,13 +622,15 @@ with tab_forecast:
             f'<div class="forecast-day">{row["day_label"]}</div>'
             f'<div class="forecast-date">{row["date"].strftime("%b %d, %Y")}</div>'
             f'<div class="forecast-inner">'
+            f'<div class="forecast-sublabel">Daily Mean</div>'
             f"{temp_html}"
             f'<span class="comfort-pill {comfort_cls}">{comfort_label}</span>'
-            f'<div class="forecast-band">±{row["Error (±°C)"]:.2f}°C ({row["Lower (°C)"]:.1f}–{row["Upper (°C)"]:.1f})</div>'
-            f'<div class="error-bar-track" title="Range: {row["Lower (°C)"]:.1f}–{row["Upper (°C)"]:.1f} °C">'
+            f'<div class="forecast-hl">{row["Low (°C)"]:.1f}° – {row["High (°C)"]:.1f}°C</div>'
+            f'<div class="error-bar-track" title="Predicted Low–High: {row["Low (°C)"]:.1f}–{row["High (°C)"]:.1f} °C">'
             f'<div class="error-bar-fill" style="left:{left_pct:.1f}%;width:{width_pct:.1f}%;"></div>'
             f'<div class="error-bar-dot" style="left:{dot_pct:.1f}%;"></div>'
             f"</div>"
+            f'<div class="forecast-band">Error ±{row["Error (±°C)"]:.2f}°C</div>'
             f"</div></div>"
         )
     cards_html.append("</div>")
@@ -590,7 +642,7 @@ with tab_forecast:
         go.Scatter(
             x=recent_21["date"],
             y=recent_21["temperature"],
-            name="Recent Actual",
+            name="Recent Actual Mean",
             mode="lines+markers",
             line=dict(color="#60a5fa", width=2.2),
         )
@@ -598,27 +650,26 @@ with tab_forecast:
     fig_fc.add_trace(
         go.Scatter(
             x=forecast_df["date"],
-            y=forecast_df["Upper (°C)"],
-            name="Upper Error Band",
-            line=dict(width=0),
-            showlegend=False,
+            y=forecast_df["High (°C)"],
+            name="Predicted High",
+            line=dict(color="rgba(245, 158, 11, 0.7)", width=1.2, dash="dot"),
         )
     )
     fig_fc.add_trace(
         go.Scatter(
             x=forecast_df["date"],
-            y=forecast_df["Lower (°C)"],
-            name="Validation Error Range",
+            y=forecast_df["Low (°C)"],
+            name="Predicted Low–High Range",
             fill="tonexty",
-            fillcolor="rgba(34, 211, 238, 0.2)",
-            line=dict(width=0),
+            fillcolor="rgba(245, 158, 11, 0.14)",
+            line=dict(color="rgba(96, 165, 250, 0.7)", width=1.2, dash="dot"),
         )
     )
     fig_fc.add_trace(
         go.Scatter(
             x=forecast_df["date"],
             y=forecast_df["Predicted (°C)"],
-            name=f"{selected_model} Forecast",
+            name=f"{selected_model} Mean",
             mode="lines+markers",
             line=dict(color="#22d3ee", width=2.8, dash="dash"),
         )
@@ -647,7 +698,7 @@ with tab_forecast:
         compare_table[f"{cmp_model} (°C)"] = cmp_df["Predicted (°C)"]
 
     fig_fc.update_layout(
-        title="Recent Actuals & 7-Day Forecast with Validation Error Band",
+        title="Recent Actuals & 7-Day Forecast with Predicted Low–High Range",
         yaxis_title="°C",
         **analysis.DARK_LAYOUT,
     )

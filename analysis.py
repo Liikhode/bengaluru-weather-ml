@@ -8,6 +8,12 @@ DARK_LAYOUT = dict(
     paper_bgcolor="#0b0f19",
     plot_bgcolor="#111827",
     font=dict(color="#f3f4f6"),
+    legend=dict(
+        bgcolor="#111827",
+        bordercolor="#1f2937",
+        borderwidth=1,
+        font=dict(color="#f3f4f6"),
+    ),
     xaxis=dict(gridcolor="#1f2937", linecolor="#374151", zerolinecolor="#374151"),
     yaxis=dict(gridcolor="#1f2937", linecolor="#374151", zerolinecolor="#374151"),
     margin=dict(l=40, r=20, t=50, b=40),

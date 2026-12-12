@@ -27,7 +27,7 @@ def set_seeds(seed: int = SEED) -> None:
 
 
 def build_supervised_dataset(
-    df: pd.DataFrame, horizon: int = HORIZON
+    df: pd.DataFrame, horizon: int = HORIZON, target_col: str = "temperature"
 ) -> tuple[pd.DataFrame, np.ndarray, pd.Series, list[str]]:
     """Build strictly causal features (<= t) and 7-day future targets (t+1 .. t+7)."""
     data = df.copy()
@@ -73,7 +73,7 @@ def build_supervised_dataset(
     target_cols = []
     for h in range(1, horizon + 1):
         t_col = f"target_day_{h}"
-        data[t_col] = data["temperature"].shift(-h)
+        data[t_col] = data[target_col].shift(-h)
         target_cols.append(t_col)
 
     valid = data.dropna(subset=feature_cols + target_cols).reset_index(drop=True)
@@ -235,6 +235,31 @@ def main() -> None:
     )
     val_mae_by_day = [d["mae"] for d in results[best_ml_name]["val"]["per_day"]]
 
+    # Also train 7-day Daily High (max_temperature) and Daily Low (min_temperature) Ridge models
+    X_h, y_high, d_high, _ = build_supervised_dataset(df, horizon=HORIZON, target_col="max_temperature")
+    X_l, y_low, d_low, _ = build_supervised_dataset(df, horizon=HORIZON, target_col="min_temperature")
+    h_splits = split_by_time(X_h, y_high, d_high)
+    l_splits = split_by_time(X_l, y_low, d_low)
+
+    high_model = Ridge(alpha=1.0, random_state=SEED)
+    high_model.fit(scaler.transform(h_splits["train"][0]), h_splits["train"][1])
+    high_val_eval = evaluate_horizon(h_splits["val"][1], high_model.predict(scaler.transform(h_splits["val"][0])))
+    high_test_eval = evaluate_horizon(h_splits["test"][1], high_model.predict(scaler.transform(h_splits["test"][0])))
+
+    low_model = Ridge(alpha=1.0, random_state=SEED)
+    low_model.fit(scaler.transform(l_splits["train"][0]), l_splits["train"][1])
+    low_val_eval = evaluate_horizon(l_splits["val"][1], low_model.predict(scaler.transform(l_splits["val"][0])))
+    low_test_eval = evaluate_horizon(l_splits["test"][1], low_model.predict(scaler.transform(l_splits["test"][0])))
+
+    print(
+        f"\nDaily High (Ridge) | Test MAE: {high_test_eval['overall_mae']:.3f} °C | "
+        f"D1: {high_test_eval['per_day'][0]['mae']:.2f} | D7: {high_test_eval['per_day'][6]['mae']:.2f}"
+    )
+    print(
+        f"Daily Low  (Ridge) | Test MAE: {low_test_eval['overall_mae']:.3f} °C | "
+        f"D1: {low_test_eval['per_day'][0]['mae']:.2f} | D7: {low_test_eval['per_day'][6]['mae']:.2f}"
+    )
+
     # Save bundle & metrics
     bundle = {
         "best_model_name": best_ml_name,
@@ -243,6 +268,10 @@ def main() -> None:
             "Random Forest": rf_model,
             "Neural Net (MLP)": mlp_model,
         },
+        "high_model": high_model,
+        "low_model": low_model,
+        "high_val_mae_by_day": [d["mae"] for d in high_val_eval["per_day"]],
+        "low_val_mae_by_day": [d["mae"] for d in low_val_eval["per_day"]],
         "scaled_models": ["Linear Regression", "Neural Net (MLP)"],
         "scaler": scaler,
         "feature_cols": feature_cols,
@@ -262,6 +291,10 @@ def main() -> None:
             "test": len(X_test),
         },
         "results": results,
+        "high_low_results": {
+            "max_temperature": {"val": high_val_eval, "test": high_test_eval},
+            "min_temperature": {"val": low_val_eval, "test": low_test_eval},
+        },
     }
     (MODELS_DIR / "metrics.json").write_text(json.dumps(metrics_payload, indent=2), encoding="utf-8")
 
