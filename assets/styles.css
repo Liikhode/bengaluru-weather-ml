@@ -1,0 +1,509 @@
+:root, html, body {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+}
+
+/* Strip default Streamlit chrome */
+[data-testid="stHeader"],
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+#MainMenu,
+footer {
+    display: none !important;
+}
+
+.stApp {
+    background-color: #05070a !important;
+    color: #e2e8f0;
+    font-family: 'JetBrains Mono', 'IBM Plex Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
+    overflow-x: hidden;
+}
+
+/* Subtle drifting atmospheric radar grid backdrop */
+.stApp::before {
+    content: "";
+    position: fixed;
+    inset: -64px;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+        linear-gradient(rgba(198, 255, 0, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(198, 255, 0, 0.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    animation: gridDrift 28s linear infinite;
+}
+.block-container {
+    position: relative;
+    z-index: 1;
+    padding-top: 1.1rem !important;
+    padding-bottom: 2.5rem !important;
+    max-width: 1440px !important;
+}
+
+/* Keep Plotly plot/legend dark without covering stacked SVG layers */
+.js-plotly-plot .plotly .bglayer rect.bg,
+.js-plotly-plot .plotly .legend rect.bg {
+    fill: #0a0e14 !important;
+}
+.js-plotly-plot .plotly .legend rect.bg {
+    stroke: #1e293b !important;
+}
+[data-testid="stRadio"] label,
+[data-testid="stRadio"] p {
+    color: #e2e8f0 !important;
+    font-family: inherit !important;
+    font-size: 12px !important;
+    letter-spacing: 0.06em;
+}
+
+/* Brutalist HUD Hero Banner */
+.hud-hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    background: linear-gradient(125deg, #070b10 0%, #0b1118 65%, #0e1612 100%);
+    border: 1px solid #1e293b;
+    border-left: 4px solid #c6ff00;
+    border-radius: 2px;
+    padding: 18px 24px;
+    margin-bottom: 0;
+    overflow: hidden;
+    animation: hudPanIn 0.55s cubic-bezier(0.16, 1.28, 0.3, 1) both;
+}
+.hud-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(198, 255, 0, 0.015) 4px
+    );
+    pointer-events: none;
+}
+.hud-station {
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #c6ff00;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+.hud-pulse {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: #c6ff00;
+    box-shadow: 0 0 12px #c6ff00;
+    animation: radarPulse 1.6s ease-in-out infinite;
+}
+.hud-title {
+    font-size: clamp(1.7rem, 3.2vw, 2.75rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.02;
+    color: #f8fafc;
+    text-transform: uppercase;
+    margin: 0;
+}
+.hud-sub {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 6px;
+    letter-spacing: 0.04em;
+}
+
+/* Fixed clockwise radar sweep dial with leading-edge beam & pulsing blips */
+.radar-dial {
+    flex-shrink: 0;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: 1px solid rgba(198, 255, 0, 0.5);
+    position: relative;
+    background:
+        radial-gradient(circle, transparent 28%, rgba(198, 255, 0, 0.2) 29%, transparent 30%),
+        radial-gradient(circle, transparent 58%, rgba(198, 255, 0, 0.2) 59%, transparent 60%),
+        linear-gradient(rgba(198, 255, 0, 0.16) 1px, transparent 1px) center / 100% 1px no-repeat,
+        linear-gradient(90deg, rgba(198, 255, 0, 0.16) 1px, transparent 1px) center / 1px 100% no-repeat,
+        #05070a;
+    overflow: hidden;
+    box-shadow: 0 0 26px rgba(198, 255, 0, 0.1), inset 0 0 18px rgba(198, 255, 0, 0.08);
+}
+.radar-dial::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+        from 0deg,
+        transparent 0deg,
+        rgba(198, 255, 0, 0.04) 22deg,
+        rgba(198, 255, 0, 0.18) 54deg,
+        rgba(198, 255, 0, 0.42) 69.5deg,
+        rgba(198, 255, 0, 0.96) 71deg,
+        transparent 72deg
+    );
+    animation: radarSweep 3.2s linear infinite;
+}
+.radar-dial::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: #c6ff00;
+    box-shadow: 0 0 10px #c6ff00;
+    z-index: 3;
+}
+.radar-blip {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #c6ff00;
+    box-shadow: 0 0 8px #c6ff00;
+    z-index: 2;
+    animation: blipPing 3.2s ease-out infinite;
+}
+.radar-blip.b1 { top: 26%; left: 66%; animation-delay: 0.2s; }
+.radar-blip.b2 { top: 68%; left: 32%; animation-delay: 1.8s; }
+
+/* Smooth animated dropdowns (BaseWeb popovers & listboxes) */
+[data-baseweb="select"] > div {
+    transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
+    border-radius: 2px !important;
+}
+[data-baseweb="select"] > div:hover {
+    border-color: rgba(198, 255, 0, 0.55) !important;
+}
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[role="listbox"] {
+    border-radius: 2px !important;
+    animation: dropdownReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    transform-origin: top center !important;
+}
+[role="option"] {
+    transition: background-color 0.16s ease, color 0.16s ease, padding-left 0.16s ease !important;
+}
+[role="option"]:hover {
+    padding-left: 18px !important;
+}
+
+/* Smooth horizontal kinetic marquee ticker */
+.hud-ticker-wrap {
+    border: 1px solid #1e293b;
+    border-top: none;
+    background: #0a0e14;
+    overflow: hidden;
+    white-space: nowrap;
+    margin-bottom: 14px;
+    padding: 7px 0;
+}
+.hud-ticker {
+    display: inline-block;
+    animation: tickerPan 34s linear infinite;
+    will-change: transform;
+}
+.hud-ticker-wrap:hover .hud-ticker {
+    animation-play-state: paused;
+}
+.ticker-item {
+    display: inline-block;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: #94a3b8;
+    margin-right: 36px;
+    text-transform: uppercase;
+}
+.ticker-val { color: #c6ff00; font-weight: 700; }
+.ticker-amber { color: #ff9f0a; font-weight: 700; }
+.ticker-cyan { color: #00e5ff; font-weight: 700; }
+
+/* Brutalist sharp KPI metric boxes */
+[data-testid="stMetric"] {
+    background: #0a0e14;
+    border: 1px solid #1e293b;
+    border-top: 2px solid #334155;
+    border-radius: 2px;
+    padding: 14px 16px;
+    transition: transform 0.2s cubic-bezier(0.16, 1.35, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    animation: hudSlam 0.5s cubic-bezier(0.16, 1.35, 0.3, 1) both;
+}
+[data-testid="stMetric"]:hover {
+    transform: perspective(700px) translateY(-3px) scale(1.025);
+    border-top-color: #c6ff00;
+    border-color: rgba(198, 255, 0, 0.55);
+    box-shadow: 0 10px 28px rgba(198, 255, 0, 0.08);
+}
+[data-testid="stMetricLabel"] p {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 10px !important;
+    color: #94a3b8 !important;
+}
+[data-testid="stMetricValue"] {
+    font-size: clamp(1.25rem, 1.6vw, 1.85rem);
+    font-weight: 800;
+    color: #f8fafc;
+    white-space: nowrap;
+    letter-spacing: -0.02em;
+}
+
+/* Sharp HUD tabs */
+[role="tablist"] {
+    gap: 4px;
+    border-bottom: 1px solid #1e293b;
+    margin-bottom: 12px;
+}
+[role="tab"] {
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 2px 2px 0 0;
+    padding: 9px 16px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 11px;
+    font-weight: 700;
+    transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+[role="tab"]:hover {
+    color: #e2e8f0;
+    background: rgba(198, 255, 0, 0.05);
+}
+[role="tab"][aria-selected="true"] {
+    color: #c6ff00 !important;
+    background: #0a0e14;
+    border-color: #1e293b;
+    border-top: 2px solid #c6ff00;
+}
+
+/* Sharp buttons */
+.stButton > button, .stDownloadButton > button {
+    border-radius: 2px !important;
+    border: 1px solid #334155 !important;
+    background: #0a0e14 !important;
+    color: #e2e8f0 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+    border-color: #c6ff00 !important;
+    color: #c6ff00 !important;
+    transform: translateY(-1px);
+}
+
+/* 7-Day Forecast cards (spring-slam + 3D perspective hover tilt) */
+.forecast-card {
+    position: relative;
+    background: #0a0e14;
+    border: 1px solid #1e293b;
+    border-radius: 2px;
+    padding: 13px 10px;
+    text-align: center;
+    transform-style: preserve-3d;
+    transform-origin: center;
+    transition:
+        transform 0.28s cubic-bezier(0.16, 1.35, 0.3, 1),
+        border-color 0.2s ease,
+        box-shadow 0.24s ease;
+    animation: hudSlam 0.56s cubic-bezier(0.16, 1.35, 0.3, 1) both;
+}
+.forecast-card::before,
+.forecast-card::after {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-color: #334155;
+    border-style: solid;
+    transition: border-color 0.2s ease;
+}
+.forecast-card::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.forecast-card::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+.forecast-card:hover {
+    transform: perspective(900px) rotateX(4deg) rotateY(-4deg) translateZ(14px) scale(1.045);
+    border-color: #c6ff00;
+    box-shadow: 0 14px 32px rgba(198, 255, 0, 0.14);
+    z-index: 4;
+}
+.forecast-card:hover::before,
+.forecast-card:hover::after { border-color: #c6ff00; }
+.forecast-card.selected {
+    border: 1px solid #c6ff00;
+    background: linear-gradient(165deg, #0c1410 0%, #0a0e14 65%);
+    box-shadow: 0 0 24px rgba(198, 255, 0, 0.16), inset 0 0 18px rgba(198, 255, 0, 0.06);
+}
+.forecast-card.selected::before,
+.forecast-card.selected::after { border-color: #c6ff00; }
+
+.forecast-badge {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #05070a;
+    background: #c6ff00;
+    padding: 2px 8px;
+    margin-bottom: 5px;
+}
+.forecast-badge-subtle {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #c6ff00;
+    border: 1px solid rgba(198, 255, 0, 0.45);
+    background: rgba(198, 255, 0, 0.08);
+    padding: 1px 7px;
+    margin-bottom: 5px;
+}
+.forecast-inner {
+    background: rgba(5, 7, 10, 0.85);
+    border: 1px solid #16202e;
+    padding: 10px 7px;
+    margin-top: 8px;
+}
+.forecast-day {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f8fafc;
+}
+.forecast-date { font-size: 10px; letter-spacing: 0.06em; color: #64748b; }
+.forecast-sublabel {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+
+/* NumberFlow-style per-digit vertical wheel */
+.forecast-temp {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 26px;
+    font-weight: 800;
+    color: #c6ff00;
+    line-height: 1.15;
+}
+.nf-digit-mask {
+    display: inline-block;
+    height: 1.15em;
+    line-height: 1.15em;
+    overflow: hidden;
+    vertical-align: bottom;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+.nf-digit-reel {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(calc(-1 * var(--digit, 0) * 1.15em));
+    animation: nfDigitSlide 0.8s cubic-bezier(0.16, 1.25, 0.3, 1) var(--digit-delay, 0ms) both;
+    will-change: transform;
+}
+.nf-digit-reel span { display: block; height: 1.15em; line-height: 1.15em; }
+.nf-sep, .nf-unit { display: inline-block; line-height: 1.15em; }
+.nf-unit { font-size: 13px; font-weight: 700; margin-left: 2px; color: #94a3b8; }
+
+.comfort-pill {
+    display: inline-block;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    margin-top: 5px;
+}
+.comfort-cool { color: #00e5ff; border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.08); }
+.comfort-pleasant { color: #c6ff00; border: 1px solid rgba(198, 255, 0, 0.45); background: rgba(198, 255, 0, 0.08); }
+.comfort-warm { color: #ff9f0a; border: 1px solid rgba(255, 159, 10, 0.5); background: rgba(255, 159, 10, 0.1); }
+
+.forecast-hl { font-size: 11px; font-weight: 700; color: #f1f5f9; margin-top: 6px; letter-spacing: 0.02em; }
+.forecast-band { font-size: 9px; color: #64748b; letter-spacing: 0.06em; text-transform: uppercase; margin-top: 5px; }
+.error-bar-track { position: relative; height: 4px; background: #16202e; margin-top: 6px; overflow: visible; }
+.error-bar-fill { position: absolute; top: 0; height: 100%; background: linear-gradient(90deg, #00e5ff, #c6ff00, #ff9f0a); }
+.error-bar-dot { position: absolute; top: -3px; width: 3px; height: 10px; transform: translateX(-50%); background: #f8fafc; box-shadow: 0 0 8px #c6ff00; }
+
+/* Keyframes */
+@keyframes gridDrift {
+    0%   { transform: translate(0, 0); }
+    100% { transform: translate(48px, 48px); }
+}
+@keyframes radarSweep {
+    0%   { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+@keyframes radarPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.35; transform: scale(0.75); }
+}
+@keyframes tickerPan {
+    0%   { transform: translateX(0%); }
+    100% { transform: translateX(-50%); }
+}
+@keyframes hudPanIn {
+    from { opacity: 0; transform: translateX(-18px); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes hudSlam {
+    0%   { opacity: 0; transform: translateY(22px) scale(0.92); }
+    70%  { opacity: 1; transform: translateY(-3px) scale(1.015); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nfDigitSlide {
+    from { transform: translateY(calc(-1 * var(--start-digit, 0) * 1.15em)); }
+    to   { transform: translateY(calc(-1 * var(--digit, 0) * 1.15em)); }
+}
+@keyframes blipPing {
+    0%   { opacity: 0; transform: scale(0.5); }
+    18%  { opacity: 1; transform: scale(1.25); }
+    70%  { opacity: 0.25; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.8); }
+}
+@keyframes dropdownReveal {
+    from { opacity: 0; transform: translateY(-6px) scaleY(0.95); }
+    to   { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stApp::before,
+    .radar-dial::before,
+    .radar-blip,
+    .hud-pulse,
+    .hud-hero,
+    .hud-ticker,
+    .forecast-card,
+    .nf-digit-reel,
+    [data-baseweb="popover"],
+    [data-baseweb="menu"],
+    [role="listbox"],
+    [data-testid="stMetric"] {
+        animation: none !important;
+        transition: none !important;
+    }
+    .forecast-card:hover,
+    [data-testid="stMetric"]:hover {
+        transform: none !important;
+    }
+}

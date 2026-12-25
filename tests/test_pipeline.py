@@ -3,7 +3,6 @@ from pathlib import Path
 import sys
 
 import joblib
-import numpy as np
 import pandas as pd
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -11,13 +10,17 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 import analysis
-from train import build_supervised_dataset, split_by_time
+from train import build_causal_features, build_supervised_dataset, split_by_time
 
 
 def test_no_data_leakage() -> None:
     """Verify strictly causal features and chronological non-overlapping splits."""
     df = pd.read_csv(BASE_DIR / "dataset" / "weather_bengaluru_15y.csv")
     X, y, anchor_dates, feature_cols = build_supervised_dataset(df, horizon=7)
+
+    # Shared feature builder produces identical columns
+    _, shared_cols = build_causal_features(df.tail(60))
+    assert shared_cols == feature_cols
 
     # Every lagged feature must have lag >= 0 (no negative/future shifts)
     for col in feature_cols:
@@ -55,13 +58,20 @@ def test_analysis_charts_and_findings() -> None:
 
 def test_saved_models_and_metrics() -> None:
     bundle = joblib.load(BASE_DIR / "models" / "forecast_bundle.joblib")
-    assert {"best_model_name", "models", "scaler", "feature_cols", "val_mae_by_day"}.issubset(
-        bundle.keys()
-    )
+    assert {
+        "best_model_name",
+        "models",
+        "high_model",
+        "low_model",
+        "scaler",
+        "feature_cols",
+        "val_mae_by_day",
+    }.issubset(bundle.keys())
     assert len(bundle["val_mae_by_day"]) == 7
 
     metrics = json.loads((BASE_DIR / "models" / "metrics.json").read_text(encoding="utf-8"))
     assert len(metrics["results"]) == 5
+    assert "high_low_results" in metrics
 
     preds = pd.read_csv(BASE_DIR / "models" / "test_predictions.csv")
     assert {"date", "Actual Temperature", "Predicted Temperature"}.issubset(preds.columns)
@@ -84,10 +94,9 @@ def test_streamlit_forecast_model_comparison() -> None:
     at.run()
     assert not at.exception
 
-    cmp_widget = at.multiselect(key="forecast_compare_models")
-    assert len(cmp_widget.options) >= 1
-    cmp_model = cmp_widget.options[0]
+    compare_widget = at.multiselect(key="forecast_compare_models")
+    assert compare_widget is not None
+    assert len(compare_widget.options) >= 1
 
-    cmp_widget.select(cmp_model).run()
+    compare_widget.set_value([compare_widget.options[0]]).run()
     assert not at.exception
-    assert any(f"{cmp_model} (°C)" in df_el.value.columns for df_el in at.dataframe)

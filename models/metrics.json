@@ -261,84 +261,84 @@
     },
     "Random Forest": {
       "val": {
-        "overall_mae": 0.723,
-        "overall_rmse": 0.962,
+        "overall_mae": 0.717,
+        "overall_rmse": 0.951,
         "per_day": [
           {
             "day": 1,
-            "mae": 0.521,
-            "rmse": 0.701
+            "mae": 0.523,
+            "rmse": 0.704
           },
           {
             "day": 2,
-            "mae": 0.628,
-            "rmse": 0.824
+            "mae": 0.625,
+            "rmse": 0.822
           },
           {
             "day": 3,
-            "mae": 0.695,
-            "rmse": 0.919
+            "mae": 0.692,
+            "rmse": 0.913
           },
           {
             "day": 4,
-            "mae": 0.749,
-            "rmse": 0.992
+            "mae": 0.741,
+            "rmse": 0.983
           },
           {
             "day": 5,
-            "mae": 0.796,
-            "rmse": 1.062
+            "mae": 0.791,
+            "rmse": 1.044
           },
           {
             "day": 6,
-            "mae": 0.822,
-            "rmse": 1.102
+            "mae": 0.813,
+            "rmse": 1.079
           },
           {
             "day": 7,
-            "mae": 0.848,
-            "rmse": 1.134
+            "mae": 0.833,
+            "rmse": 1.112
           }
         ]
       },
       "test": {
-        "overall_mae": 0.822,
+        "overall_mae": 0.821,
         "overall_rmse": 1.036,
         "per_day": [
           {
             "day": 1,
-            "mae": 0.559,
-            "rmse": 0.707
+            "mae": 0.558,
+            "rmse": 0.706
           },
           {
             "day": 2,
-            "mae": 0.721,
-            "rmse": 0.92
+            "mae": 0.719,
+            "rmse": 0.918
           },
           {
             "day": 3,
-            "mae": 0.812,
+            "mae": 0.81,
             "rmse": 1.028
           },
           {
             "day": 4,
-            "mae": 0.871,
-            "rmse": 1.095
+            "mae": 0.868,
+            "rmse": 1.094
           },
           {
             "day": 5,
-            "mae": 0.918,
-            "rmse": 1.145
+            "mae": 0.915,
+            "rmse": 1.144
           },
           {
             "day": 6,
-            "mae": 0.935,
+            "mae": 0.934,
             "rmse": 1.172
           },
           {
             "day": 7,
-            "mae": 0.939,
-            "rmse": 1.185
+            "mae": 0.942,
+            "rmse": 1.189
           }
         ]
       }

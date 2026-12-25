@@ -10,9 +10,11 @@ import streamlit.components.v1 as components
 
 import analysis
 from data import DATA_PATH, load_or_fetch_weather
+from train import build_causal_features
 
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
+STYLES_PATH = BASE_DIR / "assets" / "styles.css"
 
 st.set_page_config(
     page_title="BLR // WEATHER RADAR",
@@ -21,643 +23,11 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Brutalist Radar / Flight-Deck HUD CSS:
-# - Obsidian #05070a canvas with subtle drifting radar grid backdrop
-# - Hidden default Streamlit chrome for full-bleed HUD presence
-# - Kinetic horizontal marquee ticker (pauses on hover)
-# - Animated conic-gradient radar sweep dial
-# - Aggressive spring-slam card entrances + 3D perspective hover tilt
-# - NumberFlow-style per-digit vertical wheel reels
-# - Strict prefers-reduced-motion compliance
-st.markdown(
-    """
-    <style>
-    :root, html, body {
-        color-scheme: dark;
-        scroll-behavior: smooth;
-    }
 
-    /* Strip default Streamlit chrome */
-    [data-testid="stHeader"],
-    [data-testid="stToolbar"],
-    [data-testid="stDecoration"],
-    #MainMenu,
-    footer {
-        display: none !important;
-    }
-
-    .stApp {
-        background-color: #05070a !important;
-        color: #e2e8f0;
-        font-family: 'JetBrains Mono', 'IBM Plex Mono', Consolas, 'SFMono-Regular', Menlo, monospace;
-        overflow-x: hidden;
-    }
-
-    /* Subtle drifting atmospheric radar grid backdrop */
-    .stApp::before {
-        content: "";
-        position: fixed;
-        inset: -64px;
-        pointer-events: none;
-        z-index: 0;
-        background-image:
-            linear-gradient(rgba(198, 255, 0, 0.035) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(198, 255, 0, 0.035) 1px, transparent 1px);
-        background-size: 48px 48px;
-        animation: gridDrift 28s linear infinite;
-    }
-    .block-container {
-        position: relative;
-        z-index: 1;
-        padding-top: 1.1rem !important;
-        padding-bottom: 2.5rem !important;
-        max-width: 1440px !important;
-    }
-
-    /* Keep Plotly plot/legend dark without covering stacked SVG layers */
-    .js-plotly-plot .plotly .bglayer rect.bg,
-    .js-plotly-plot .plotly .legend rect.bg {
-        fill: #0a0e14 !important;
-    }
-    .js-plotly-plot .plotly .legend rect.bg {
-        stroke: #1e293b !important;
-    }
-    [data-testid="stRadio"] label,
-    [data-testid="stRadio"] p {
-        color: #e2e8f0 !important;
-        font-family: inherit !important;
-        font-size: 12px !important;
-        letter-spacing: 0.06em;
-    }
-
-    /* Brutalist HUD Hero Banner */
-    .hud-hero {
-        position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 20px;
-        background: linear-gradient(125deg, #070b10 0%, #0b1118 65%, #0e1612 100%);
-        border: 1px solid #1e293b;
-        border-left: 4px solid #c6ff00;
-        border-radius: 2px;
-        padding: 18px 24px;
-        margin-bottom: 0;
-        overflow: hidden;
-        animation: hudPanIn 0.55s cubic-bezier(0.16, 1.28, 0.3, 1) both;
-    }
-    .hud-hero::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: repeating-linear-gradient(
-            0deg,
-            transparent,
-            transparent 3px,
-            rgba(198, 255, 0, 0.015) 4px
-        );
-        pointer-events: none;
-    }
-    .hud-station {
-        font-size: 11px;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        color: #c6ff00;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 6px;
-    }
-    .hud-pulse {
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        background: #c6ff00;
-        box-shadow: 0 0 12px #c6ff00;
-        animation: radarPulse 1.6s ease-in-out infinite;
-    }
-    .hud-title {
-        font-size: clamp(1.7rem, 3.2vw, 2.75rem);
-        font-weight: 800;
-        letter-spacing: -0.04em;
-        line-height: 1.02;
-        color: #f8fafc;
-        text-transform: uppercase;
-        margin: 0;
-    }
-    .hud-sub {
-        font-size: 12px;
-        color: #94a3b8;
-        margin-top: 6px;
-        letter-spacing: 0.04em;
-    }
-
-    /* Fixed clockwise radar sweep dial with leading-edge beam & pulsing blips */
-    .radar-dial {
-        flex-shrink: 0;
-        width: 88px;
-        height: 88px;
-        border-radius: 50%;
-        border: 1px solid rgba(198, 255, 0, 0.5);
-        position: relative;
-        background:
-            radial-gradient(circle, transparent 28%, rgba(198, 255, 0, 0.2) 29%, transparent 30%),
-            radial-gradient(circle, transparent 58%, rgba(198, 255, 0, 0.2) 59%, transparent 60%),
-            linear-gradient(rgba(198, 255, 0, 0.16) 1px, transparent 1px) center / 100% 1px no-repeat,
-            linear-gradient(90deg, rgba(198, 255, 0, 0.16) 1px, transparent 1px) center / 1px 100% no-repeat,
-            #05070a;
-        overflow: hidden;
-        box-shadow: 0 0 26px rgba(198, 255, 0, 0.1), inset 0 0 18px rgba(198, 255, 0, 0.08);
-    }
-    .radar-dial::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: 50%;
-        /* Fade trails BEHIND the leading bright beam at 72deg for accurate clockwise sweep */
-        background: conic-gradient(
-            from 0deg,
-            transparent 0deg,
-            rgba(198, 255, 0, 0.04) 22deg,
-            rgba(198, 255, 0, 0.18) 54deg,
-            rgba(198, 255, 0, 0.42) 69.5deg,
-            rgba(198, 255, 0, 0.96) 71deg,
-            transparent 72deg
-        );
-        animation: radarSweep 3.2s linear infinite;
-    }
-    .radar-dial::after {
-        content: "";
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        transform: translate(-50%, -50%);
-        background: #c6ff00;
-        box-shadow: 0 0 10px #c6ff00;
-        z-index: 3;
-    }
-    .radar-blip {
-        position: absolute;
-        width: 5px;
-        height: 5px;
-        border-radius: 50%;
-        background: #c6ff00;
-        box-shadow: 0 0 8px #c6ff00;
-        z-index: 2;
-        animation: blipPing 3.2s ease-out infinite;
-    }
-    .radar-blip.b1 { top: 26%; left: 66%; animation-delay: 0.2s; }
-    .radar-blip.b2 { top: 68%; left: 32%; animation-delay: 1.8s; }
-
-    /* Smooth animated dropdowns (BaseWeb popovers & listboxes) */
-    [data-baseweb="select"] > div {
-        transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
-        border-radius: 2px !important;
-    }
-    [data-baseweb="select"] > div:hover {
-        border-color: rgba(198, 255, 0, 0.55) !important;
-    }
-    [data-baseweb="popover"],
-    [data-baseweb="menu"],
-    [role="listbox"] {
-        border-radius: 2px !important;
-        animation: dropdownReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both !important;
-        transform-origin: top center !important;
-    }
-    [role="option"] {
-        transition: background-color 0.16s ease, color 0.16s ease, padding-left 0.16s ease !important;
-    }
-    [role="option"]:hover {
-        padding-left: 18px !important;
-    }
-
-    /* Smooth horizontal kinetic marquee ticker */
-    .hud-ticker-wrap {
-        border: 1px solid #1e293b;
-        border-top: none;
-        background: #0a0e14;
-        overflow: hidden;
-        white-space: nowrap;
-        margin-bottom: 14px;
-        padding: 7px 0;
-    }
-    .hud-ticker {
-        display: inline-block;
-        animation: tickerPan 34s linear infinite;
-        will-change: transform;
-    }
-    .hud-ticker-wrap:hover .hud-ticker {
-        animation-play-state: paused;
-    }
-    .ticker-item {
-        display: inline-block;
-        font-size: 11px;
-        letter-spacing: 0.1em;
-        color: #94a3b8;
-        margin-right: 36px;
-        text-transform: uppercase;
-    }
-    .ticker-val {
-        color: #c6ff00;
-        font-weight: 700;
-    }
-    .ticker-amber {
-        color: #ff9f0a;
-        font-weight: 700;
-    }
-    .ticker-cyan {
-        color: #00e5ff;
-        font-weight: 700;
-    }
-
-    /* Brutalist sharp KPI metric boxes */
-    [data-testid="stMetric"] {
-        background: #0a0e14;
-        border: 1px solid #1e293b;
-        border-top: 2px solid #334155;
-        border-radius: 2px;
-        padding: 14px 16px;
-        transition: transform 0.2s cubic-bezier(0.16, 1.35, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
-        animation: hudSlam 0.5s cubic-bezier(0.16, 1.35, 0.3, 1) both;
-    }
-    [data-testid="stMetric"]:hover {
-        transform: perspective(700px) translateY(-3px) scale(1.025);
-        border-top-color: #c6ff00;
-        border-color: rgba(198, 255, 0, 0.55);
-        box-shadow: 0 10px 28px rgba(198, 255, 0, 0.08);
-    }
-    [data-testid="stMetricLabel"] p {
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        font-size: 10px !important;
-        color: #94a3b8 !important;
-    }
-    [data-testid="stMetricValue"] {
-        font-size: clamp(1.25rem, 1.6vw, 1.85rem);
-        font-weight: 800;
-        color: #f8fafc;
-        white-space: nowrap;
-        letter-spacing: -0.02em;
-    }
-
-    /* Sharp HUD tabs */
-    [role="tablist"] {
-        gap: 4px;
-        border-bottom: 1px solid #1e293b;
-        margin-bottom: 12px;
-    }
-    [role="tab"] {
-        background: transparent;
-        border: 1px solid transparent;
-        border-bottom: none;
-        border-radius: 2px 2px 0 0;
-        padding: 9px 16px;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.12em;
-        font-size: 11px;
-        font-weight: 700;
-        transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-    }
-    [role="tab"]:hover {
-        color: #e2e8f0;
-        background: rgba(198, 255, 0, 0.05);
-    }
-    [role="tab"][aria-selected="true"] {
-        color: #c6ff00 !important;
-        background: #0a0e14;
-        border-color: #1e293b;
-        border-top: 2px solid #c6ff00;
-    }
-
-    /* Sharp buttons & inputs */
-    .stButton > button, .stDownloadButton > button {
-        border-radius: 2px !important;
-        border: 1px solid #334155 !important;
-        background: #0a0e14 !important;
-        color: #e2e8f0 !important;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        font-size: 11px !important;
-        font-weight: 700 !important;
-        transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease !important;
-    }
-    .stButton > button:hover, .stDownloadButton > button:hover {
-        border-color: #c6ff00 !important;
-        color: #c6ff00 !important;
-        transform: translateY(-1px);
-    }
-
-    /* 7-Day Forecast Flight-Deck Strip (spring-slam + 3D perspective hover tilt) */
-    .forecast-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-        gap: 10px;
-        margin: 14px 0 22px 0;
-        perspective: 1100px;
-    }
-    .forecast-card {
-        position: relative;
-        background: #0a0e14;
-        border: 1px solid #1e293b;
-        border-radius: 2px;
-        padding: 13px 10px;
-        text-align: center;
-        transform-style: preserve-3d;
-        transform-origin: center;
-        transition:
-            transform 0.28s cubic-bezier(0.16, 1.35, 0.3, 1),
-            border-color 0.2s ease,
-            box-shadow 0.24s ease;
-        animation: hudSlam 0.56s cubic-bezier(0.16, 1.35, 0.3, 1) both;
-    }
-    .forecast-card::before,
-    .forecast-card::after {
-        content: "";
-        position: absolute;
-        width: 9px;
-        height: 9px;
-        border-color: #334155;
-        border-style: solid;
-        transition: border-color 0.2s ease;
-    }
-    .forecast-card::before {
-        top: -1px;
-        left: -1px;
-        border-width: 2px 0 0 2px;
-    }
-    .forecast-card::after {
-        bottom: -1px;
-        right: -1px;
-        border-width: 0 2px 2px 0;
-    }
-    .forecast-card:hover {
-        transform: perspective(900px) rotateX(4deg) rotateY(-4deg) translateZ(14px) scale(1.045);
-        border-color: #c6ff00;
-        box-shadow: 0 14px 32px rgba(198, 255, 0, 0.14);
-        z-index: 4;
-    }
-    .forecast-card:hover::before,
-    .forecast-card:hover::after {
-        border-color: #c6ff00;
-    }
-    .forecast-card.selected {
-        border: 1px solid #c6ff00;
-        background: linear-gradient(165deg, #0c1410 0%, #0a0e14 65%);
-        box-shadow: 0 0 24px rgba(198, 255, 0, 0.16), inset 0 0 18px rgba(198, 255, 0, 0.06);
-    }
-    .forecast-card.selected::before,
-    .forecast-card.selected::after {
-        border-color: #c6ff00;
-    }
-    .forecast-badge-subtle {
-        display: inline-block;
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.14em;
-        color: #c6ff00;
-        border: 1px solid rgba(198, 255, 0, 0.45);
-        background: rgba(198, 255, 0, 0.08);
-        padding: 1px 7px;
-        margin-bottom: 5px;
-    }
-    .forecast-inner {
-        background: rgba(5, 7, 10, 0.85);
-        border: 1px solid #16202e;
-        border-radius: 0px;
-        padding: 10px 7px;
-        margin-top: 8px;
-    }
-    .forecast-badge {
-        display: inline-block;
-        font-size: 9px;
-        font-weight: 800;
-        letter-spacing: 0.14em;
-        color: #05070a;
-        background: #c6ff00;
-        border-radius: 0px;
-        padding: 2px 8px;
-        margin-bottom: 5px;
-    }
-    .forecast-day {
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #f8fafc;
-    }
-    .forecast-date {
-        font-size: 10px;
-        letter-spacing: 0.06em;
-        color: #64748b;
-    }
-    .forecast-sublabel {
-        font-size: 9px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #64748b;
-        margin-bottom: 2px;
-    }
-
-    /* NumberFlow-style per-digit vertical wheel */
-    .forecast-temp {
-        display: inline-flex;
-        align-items: baseline;
-        justify-content: center;
-        font-variant-numeric: tabular-nums;
-        font-size: 26px;
-        font-weight: 800;
-        color: #c6ff00;
-        line-height: 1.15;
-    }
-    .nf-digit-mask {
-        display: inline-block;
-        height: 1.15em;
-        line-height: 1.15em;
-        overflow: hidden;
-        vertical-align: bottom;
-        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-        mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
-    }
-    .nf-digit-reel {
-        display: flex;
-        flex-direction: column;
-        transform: translateY(calc(-1 * var(--digit, 0) * 1.15em));
-        animation: nfDigitSlide 0.8s cubic-bezier(0.16, 1.25, 0.3, 1) var(--digit-delay, 0ms) both;
-        will-change: transform;
-    }
-    .nf-digit-reel span {
-        display: block;
-        height: 1.15em;
-        line-height: 1.15em;
-    }
-    .nf-sep, .nf-unit {
-        display: inline-block;
-        line-height: 1.15em;
-    }
-    .nf-unit {
-        font-size: 13px;
-        font-weight: 700;
-        margin-left: 2px;
-        color: #94a3b8;
-    }
-
-    .comfort-pill {
-        display: inline-block;
-        font-size: 9px;
-        font-weight: 800;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        border-radius: 0px;
-        padding: 2px 7px;
-        margin-top: 5px;
-    }
-    .comfort-cool {
-        color: #00e5ff;
-        border: 1px solid rgba(0, 229, 255, 0.45);
-        background: rgba(0, 229, 255, 0.08);
-    }
-    .comfort-pleasant {
-        color: #c6ff00;
-        border: 1px solid rgba(198, 255, 0, 0.45);
-        background: rgba(198, 255, 0, 0.08);
-    }
-    .comfort-warm {
-        color: #ff9f0a;
-        border: 1px solid rgba(255, 159, 10, 0.5);
-        background: rgba(255, 159, 10, 0.1);
-    }
-
-    .forecast-hl {
-        font-size: 11px;
-        font-weight: 700;
-        color: #f1f5f9;
-        margin-top: 6px;
-        letter-spacing: 0.02em;
-    }
-    .forecast-band {
-        font-size: 9px;
-        color: #64748b;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        margin-top: 5px;
-    }
-    .error-bar-track {
-        position: relative;
-        height: 4px;
-        background: #16202e;
-        margin-top: 6px;
-        overflow: visible;
-    }
-    .error-bar-fill {
-        position: absolute;
-        top: 0;
-        height: 100%;
-        background: linear-gradient(90deg, #00e5ff, #c6ff00, #ff9f0a);
-    }
-    .error-bar-dot {
-        position: absolute;
-        top: -3px;
-        width: 3px;
-        height: 10px;
-        transform: translateX(-50%);
-        background: #f8fafc;
-        box-shadow: 0 0 8px #c6ff00;
-    }
-
-    /* Skeleton loader */
-    .skeleton-card {
-        background: #0a0e14;
-        border: 1px solid #1e293b;
-        padding: 13px 10px;
-    }
-    .skeleton-inner {
-        border: 1px solid #16202e;
-        padding: 10px 7px;
-        margin-top: 8px;
-    }
-    .skeleton-line {
-        height: 10px;
-        background: linear-gradient(90deg, #0f172a 25%, #1e293b 50%, #0f172a 75%);
-        background-size: 200% 100%;
-        animation: shimmer 1.2s infinite;
-    }
-
-    /* Keyframes */
-    @keyframes gridDrift {
-        0%   { transform: translate(0, 0); }
-        100% { transform: translate(48px, 48px); }
-    }
-    @keyframes radarSweep {
-        0%   { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-    @keyframes radarPulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50%      { opacity: 0.35; transform: scale(0.75); }
-    }
-    @keyframes tickerPan {
-        0%   { transform: translateX(0%); }
-        100% { transform: translateX(-50%); }
-    }
-    @keyframes hudPanIn {
-        from { opacity: 0; transform: translateX(-18px); }
-        to   { opacity: 1; transform: translateX(0); }
-    }
-    @keyframes hudSlam {
-        0%   { opacity: 0; transform: translateY(22px) scale(0.92); }
-        70%  { opacity: 1; transform: translateY(-3px) scale(1.015); }
-        100% { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    @keyframes nfDigitSlide {
-        from { transform: translateY(calc(-1 * var(--start-digit, 0) * 1.15em)); }
-        to   { transform: translateY(calc(-1 * var(--digit, 0) * 1.15em)); }
-    }
-    @keyframes shimmer {
-        0%   { background-position: 200% 0; }
-        100% { background-position: -200% 0; }
-    }
-
-    @keyframes blipPing {
-        0%   { opacity: 0; transform: scale(0.5); }
-        18%  { opacity: 1; transform: scale(1.25); }
-        70%  { opacity: 0.25; transform: scale(1); }
-        100% { opacity: 0; transform: scale(0.8); }
-    }
-    @keyframes dropdownReveal {
-        from { opacity: 0; transform: translateY(-6px) scaleY(0.95); }
-        to   { opacity: 1; transform: translateY(0) scaleY(1); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-        .stApp::before,
-        .radar-dial::before,
-        .radar-blip,
-        .hud-pulse,
-        .hud-hero,
-        .hud-ticker,
-        .forecast-card,
-        .nf-digit-reel,
-        [data-baseweb="popover"],
-        [data-baseweb="menu"],
-        [role="listbox"],
-        [data-testid="stMetric"],
-        .skeleton-line {
-            animation: none !important;
-            transition: none !important;
-        }
-        .forecast-card:hover,
-        [data-testid="stMetric"]:hover {
-            transform: none !important;
-        }
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+@st.cache_data
+def load_css() -> str:
+    """Load the external Brutalist HUD stylesheet once."""
+    return STYLES_PATH.read_text(encoding="utf-8")
 
 
 @st.cache_resource
@@ -689,63 +59,49 @@ def get_weather_data(refresh: bool = False) -> tuple[pd.DataFrame, str]:
     return df.sort_values("date").reset_index(drop=True), source
 
 
+@st.cache_data
+def get_pattern_figures(df: pd.DataFrame) -> list[tuple[go.Figure, str]]:
+    """Precompute and cache all 6 pattern-analysis Plotly figures."""
+    chart_fns = [
+        analysis.long_term_trend,
+        analysis.monthly_seasonal_averages,
+        analysis.year_by_month_heatmap,
+        analysis.rainfall_pattern,
+        analysis.correlation_matrix,
+        analysis.unusual_temp_days,
+    ]
+    return [fn(df) for fn in chart_fns]
+
+
 def predict_next_7_days(
     bundle: dict, df: pd.DataFrame, model_name: str
 ) -> pd.DataFrame:
-    """Build causal features from the latest 30+ days and predict t+1..t+7."""
-    recent = df.tail(60).copy().reset_index(drop=True)
-    doy = recent["date"].dt.day_of_year
-    recent["sin_doy"] = np.sin(2 * np.pi * doy / 365.25)
-    recent["cos_doy"] = np.cos(2 * np.pi * doy / 365.25)
-
-    weather_cols = [
-        c
-        for c in [
-            "temperature",
-            "max_temperature",
-            "min_temperature",
-            "humidity",
-            "rainfall",
-            "wind_speed",
-            "pressure",
-        ]
-        if c in recent.columns
-    ]
-    for col in weather_cols:
-        for lag in [0, 1, 2, 3, 6, 13, 29]:
-            recent[f"{col}_lag_{lag}"] = recent[col].shift(lag)
-
-    recent["temp_roll_mean_7"] = recent["temperature"].rolling(7).mean()
-    recent["temp_roll_mean_30"] = recent["temperature"].rolling(30).mean()
-    recent["temp_roll_std_7"] = recent["temperature"].rolling(7).std()
-
+    """Predict t+1..t+7 using the shared causal feature builder from train.py."""
+    recent, _ = build_causal_features(df.tail(60))
     feature_cols = bundle["feature_cols"]
-    latest_X = recent[feature_cols].iloc[[-1]]
+    latest_raw_X = recent[feature_cols].iloc[[-1]]
 
     model = bundle["models"][model_name]
-    if model_name in bundle["scaled_models"]:
-        latest_X = bundle["scaler"].transform(latest_X)
-
-    preds = model.predict(latest_X)[0]
-    anchor_date = recent["date"].iloc[-1]
-    val_mae = bundle["val_mae_by_day"]
+    model_X = bundle["scaler"].transform(latest_raw_X) if model_name in bundle["scaled_models"] else latest_raw_X
+    preds = model.predict(model_X)[0]
 
     high_preds = None
     low_preds = None
     if "high_model" in bundle and "low_model" in bundle:
-        scaled_latest_X = bundle["scaler"].transform(recent[feature_cols].iloc[[-1]])
-        high_preds = bundle["high_model"].predict(scaled_latest_X)[0]
-        low_preds = bundle["low_model"].predict(scaled_latest_X)[0]
+        scaled_X = bundle["scaler"].transform(latest_raw_X)
+        high_preds = bundle["high_model"].predict(scaled_X)[0]
+        low_preds = bundle["low_model"].predict(scaled_X)[0]
+
+    anchor_date = recent["date"].iloc[-1]
+    val_mae = bundle["val_mae_by_day"]
 
     rows = []
-    for h in range(len(preds)):
+    for h, pred in enumerate(preds):
         d = anchor_date + pd.Timedelta(days=h + 1)
         err = float(val_mae[h])
-        p = float(preds[h])
-        hi = float(high_preds[h]) if high_preds is not None else p + err
-        lo = float(low_preds[h]) if low_preds is not None else p - err
-        lo = min(lo, p)
-        hi = max(hi, p)
+        p = float(pred)
+        hi = max(float(high_preds[h]) if high_preds is not None else p + err, p)
+        lo = min(float(low_preds[h]) if low_preds is not None else p - err, p)
         rows.append(
             {
                 "date": d,
@@ -764,37 +120,28 @@ def predict_next_7_days(
 def build_hourly_timeline(low_c: float, mean_c: float, high_c: float) -> pd.DataFrame:
     """Build an estimated 24-hour diurnal curve anchored to predicted Low, Mean, and High."""
     hours = np.arange(24, dtype=float)
-    t_min = 5.5   # ~5:30 AM coolest point
-    t_max = 14.5  # ~2:30 PM warmest point
+    t_min, t_max = 5.5, 14.5  # ~5:30 AM low, ~2:30 PM high
 
-    norm = np.zeros_like(hours)
-    for idx, h in enumerate(hours):
-        if t_min <= h <= t_max:
-            # Warming phase (9 hours): smooth half-sine ramp from 0 -> 1
-            frac = (h - t_min) / (t_max - t_min)
-            norm[idx] = 0.5 - 0.5 * np.cos(np.pi * frac)
-        else:
-            # Cooling phase (15 hours): smooth cosine decay from 1 -> 0
-            elapsed = h - t_max if h > t_max else (24.0 - t_max) + h
-            frac = elapsed / (24.0 - (t_max - t_min))
-            norm[idx] = 0.5 + 0.5 * np.cos(np.pi * frac)
+    norm = np.where(
+        (hours >= t_min) & (hours <= t_max),
+        0.5 - 0.5 * np.cos(np.pi * (hours - t_min) / (t_max - t_min)),
+        0.5
+        + 0.5
+        * np.cos(
+            np.pi
+            * np.where(hours > t_max, hours - t_max, (24.0 - t_max) + hours)
+            / (24.0 - (t_max - t_min))
+        ),
+    )
 
-    # Gently tune curve shape so 24h average aligns closely with predicted Daily Mean
     span = max(high_c - low_c, 0.1)
     target_norm_mean = float(np.clip((mean_c - low_c) / span, 0.25, 0.75))
-    best_gamma = 1.0
-    best_err = 999.0
-    for gamma in np.linspace(0.55, 1.85, 27):
-        err = abs(float(np.mean(np.power(np.clip(norm, 0.0, 1.0), gamma))) - target_norm_mean)
-        if err < best_err:
-            best_err = err
-            best_gamma = float(gamma)
+    gammas = np.linspace(0.55, 1.85, 27)
+    gamma_means = np.mean(np.power(np.clip(norm, 0.0, 1.0)[None, :], gammas[:, None]), axis=1)
+    best_gamma = float(gammas[int(np.argmin(np.abs(gamma_means - target_norm_mean)))])
 
     temps = low_c + span * np.power(np.clip(norm, 0.0, 1.0), best_gamma)
-    labels = [
-        f"{12 if h % 12 == 0 else int(h % 12)} {'AM' if h < 12 else 'PM'}"
-        for h in hours
-    ]
+    labels = [f"{12 if h % 12 == 0 else int(h % 12)} {'AM' if h < 12 else 'PM'}" for h in hours]
     return pd.DataFrame({"hour": hours.astype(int), "label": labels, "temp": np.round(temps, 1)})
 
 
@@ -828,44 +175,31 @@ def render_numberflow_temp(temp: float, base_delay_ms: int = 0) -> str:
     return "".join(parts)
 
 
-def render_skeleton_cards(count: int = 7) -> str:
-    """Render a 7-card skeleton shimmer grid while refreshing live weather data."""
-    cards = ['<div class="forecast-grid">']
-    for _ in range(count):
-        cards.append(
-            '<div class="skeleton-card">'
-            '<div class="skeleton-line" style="width:55%;margin:0 auto 6px auto;"></div>'
-            '<div class="skeleton-line" style="width:70%;height:8px;margin:0 auto;"></div>'
-            '<div class="skeleton-inner">'
-            '<div class="skeleton-line" style="width:65%;height:24px;margin:0 auto 10px auto;"></div>'
-            '<div class="skeleton-line" style="width:85%;height:8px;margin:0 auto 8px auto;"></div>'
-            '<div class="skeleton-line" style="width:100%;height:4px;margin:0 auto;"></div>'
-            "</div></div>"
-        )
-    cards.append("</div>")
-    return "".join(cards)
+# Inject cached stylesheet & load artifacts
+st.markdown(f"<style>{load_css()}</style>", unsafe_allow_html=True)
 
-
-# Load artifacts
 bundle = load_bundle()
 metrics_data = load_metrics()
 test_preds = load_test_predictions()
 
-# Prepare state for data refresh skeleton
 model_choices = list(bundle["models"].keys())
 default_idx = model_choices.index(bundle["best_model_name"])
-selected_model = st.session_state.get("hud_model_select", model_choices[default_idx])
+if st.session_state.get("hud_model_select") not in model_choices:
+    st.session_state["hud_model_select"] = model_choices[default_idx]
 
-refresh_clicked = st.session_state.get("_trigger_refresh", False)
+refresh_clicked = st.session_state.pop("_trigger_refresh", False)
 if refresh_clicked:
     get_weather_data.clear()
-    st.session_state["_trigger_refresh"] = False
+    get_pattern_figures.clear()
 
 weather_df, data_source = get_weather_data(refresh=refresh_clicked)
-forecast_df = predict_next_7_days(bundle, weather_df, selected_model)
 latest_row = weather_df.iloc[-1]
 best_overall = metrics_data["best_overall"]
 best_mae = metrics_data["results"][best_overall]["test"]["overall_mae"]
+
+# Compute forecast once for the currently selected model
+selected_model = st.session_state["hud_model_select"]
+forecast_df = predict_next_7_days(bundle, weather_df, selected_model)
 
 # Hero Banner
 signal_label = "LIVE SYNC" if data_source == "live" else "ARCHIVE CSV"
@@ -903,23 +237,20 @@ ticker_items = [
     f'<span class="ticker-item">15Y RECORD <span class="ticker-cyan">{weather_df["temperature"].min():.1f}°C</span> / <span class="ticker-amber">{weather_df["temperature"].max():.1f}°C</span></span>',
     f'<span class="ticker-item">BEST MODEL <span class="ticker-val">{best_overall.upper()} ({best_mae:.3f}°C MAE)</span></span>',
 ]
-ticker_html = "".join(ticker_items) * 2
 st.markdown(
-    f'<div class="hud-ticker-wrap"><div class="hud-ticker">{ticker_html}</div></div>',
+    f'<div class="hud-ticker-wrap"><div class="hud-ticker">{"".join(ticker_items) * 2}</div></div>',
     unsafe_allow_html=True,
 )
 
 # Compact Inline HUD Control Strip
 ctrl1, ctrl2, ctrl3 = st.columns([1.8, 1.0, 2.2])
 with ctrl1:
-    selected_model = st.selectbox(
+    st.selectbox(
         "Forecast Model",
         options=model_choices,
-        index=default_idx,
         key="hud_model_select",
         label_visibility="collapsed",
     )
-    forecast_df = predict_next_7_days(bundle, weather_df, selected_model)
 with ctrl2:
     if st.button("↻ Sync Live Open-Meteo", use_container_width=True):
         st.session_state["_trigger_refresh"] = True
@@ -937,11 +268,7 @@ tab_overview, tab_patterns, tab_forecast, tab_models = st.tabs(
 
 with tab_overview:
     k1, k2, k3, k4 = st.columns([1, 1, 1, 1.35])
-    k1.metric(
-        "Latest Recorded Temp",
-        f"{latest_row['temperature']:.1f} °C",
-        latest_row["date"].strftime("%Y-%m-%d"),
-    )
+    k1.metric("Latest Recorded Temp", f"{latest_row['temperature']:.1f} °C", latest_row["date"].strftime("%Y-%m-%d"))
     k2.metric(
         "Tomorrow's Forecast",
         f"{forecast_df['Predicted (°C)'].iloc[0]:.1f} °C",
@@ -1012,19 +339,11 @@ with tab_overview:
 
 with tab_patterns:
     st.subheader("15-YEAR WEATHER PATTERN ANALYSIS")
-    chart_fns = [
-        analysis.long_term_trend,
-        analysis.monthly_seasonal_averages,
-        analysis.year_by_month_heatmap,
-        analysis.rainfall_pattern,
-        analysis.correlation_matrix,
-        analysis.unusual_temp_days,
-    ]
-    for idx in range(0, len(chart_fns), 2):
+    cached_patterns = get_pattern_figures(weather_df)
+    for idx in range(0, len(cached_patterns), 2):
         col_a, col_b = st.columns(2)
-        for col, fn in zip([col_a, col_b], chart_fns[idx : idx + 2]):
+        for col, (fig, finding) in zip([col_a, col_b], cached_patterns[idx : idx + 2]):
             with col:
-                fig, finding = fn(weather_df)
                 st.plotly_chart(fig, use_container_width=True, theme=None)
                 st.info(finding)
 
@@ -1051,19 +370,14 @@ with tab_forecast:
     global_max = float(forecast_df["High (°C)"].max())
     span = max(global_max - global_min, 0.5)
 
-    day_options = [
-        f"{row['day_label']} · {row['date'].strftime('%b %d')}"
-        for _, row in forecast_df.iterrows()
-    ]
+    day_options = [f"{r['day_label']} · {r['date'].strftime('%b %d')}" for _, r in forecast_df.iterrows()]
     if (
         "forecast_timeline_idx" not in st.session_state
         or st.session_state["forecast_timeline_idx"] >= len(day_options)
     ):
         st.session_state["forecast_timeline_idx"] = 0
     if st.session_state.get("forecast_timeline_day") not in day_options:
-        st.session_state["forecast_timeline_day"] = day_options[
-            st.session_state["forecast_timeline_idx"]
-        ]
+        st.session_state["forecast_timeline_day"] = day_options[st.session_state["forecast_timeline_idx"]]
 
     def _select_day_idx(idx: int) -> None:
         st.session_state["forecast_timeline_idx"] = idx
@@ -1114,9 +428,8 @@ with tab_forecast:
                 f"</div></div>",
                 unsafe_allow_html=True,
             )
-            btn_label = "● Active" if is_selected else "Inspect"
             st.button(
-                btn_label,
+                "● Active" if is_selected else "Inspect",
                 key=f"select_fc_day_{i}",
                 on_click=_select_day_idx,
                 args=(i,),
@@ -1144,6 +457,7 @@ with tab_forecast:
             """,
             height=0,
         )
+
     selected_day_label = st.radio(
         "Inspect Day Timeline",
         options=day_options,
@@ -1277,14 +591,13 @@ with tab_forecast:
     )
     for idx, cmp_model in enumerate(compare_models):
         cmp_df = predict_next_7_days(bundle, weather_df, cmp_model)
-        color = compare_palette[idx % len(compare_palette)]
         fig_fc.add_trace(
             go.Scatter(
                 x=cmp_df["date"],
                 y=cmp_df["Predicted (°C)"],
                 name=f"{cmp_model} Forecast",
                 mode="lines+markers",
-                line=dict(color=color, width=2.4, dash="dot"),
+                line=dict(color=compare_palette[idx % len(compare_palette)], width=2.4, dash="dot"),
             )
         )
         compare_table[f"{cmp_model} (°C)"] = cmp_df["Predicted (°C)"]
@@ -1333,9 +646,7 @@ with tab_models:
     fig_hor = go.Figure()
     for name in summary_df["Model"]:
         sub = horizon_df[horizon_df["Model"] == name]
-        fig_hor.add_trace(
-            go.Scatter(x=sub["Forecast Day"], y=sub["MAE (°C)"], name=name, mode="lines+markers")
-        )
+        fig_hor.add_trace(go.Scatter(x=sub["Forecast Day"], y=sub["MAE (°C)"], name=name, mode="lines+markers"))
     fig_hor.update_layout(
         title="TEST MAE BY FORECAST HORIZON (DAY 1 → DAY 7)",
         yaxis_title="MAE (°C)",

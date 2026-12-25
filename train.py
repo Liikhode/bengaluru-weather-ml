@@ -26,10 +26,8 @@ def set_seeds(seed: int = SEED) -> None:
     np.random.seed(seed)
 
 
-def build_supervised_dataset(
-    df: pd.DataFrame, horizon: int = HORIZON, target_col: str = "temperature"
-) -> tuple[pd.DataFrame, np.ndarray, pd.Series, list[str]]:
-    """Build strictly causal features (<= t) and 7-day future targets (t+1 .. t+7)."""
+def build_causal_features(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
+    """Build strictly causal weather/calendar features (<= t) for training and inference."""
     data = df.copy()
     data.columns = [c.strip() for c in data.columns]
     data["date"] = pd.to_datetime(data["date"])
@@ -68,6 +66,14 @@ def build_supervised_dataset(
     data["temp_roll_mean_30"] = data["temperature"].rolling(30).mean()
     data["temp_roll_std_7"] = data["temperature"].rolling(7).std()
     feature_cols.extend(["temp_roll_mean_7", "temp_roll_mean_30", "temp_roll_std_7"])
+    return data, feature_cols
+
+
+def build_supervised_dataset(
+    df: pd.DataFrame, horizon: int = HORIZON, target_col: str = "temperature"
+) -> tuple[pd.DataFrame, np.ndarray, pd.Series, list[str]]:
+    """Build strictly causal features (<= t) and 7-day future targets (t+1 .. t+7)."""
+    data, feature_cols = build_causal_features(df)
 
     # Targets: t+1 .. t+horizon
     target_cols = []
@@ -179,9 +185,9 @@ def main() -> None:
     lr_val = lr_model.predict(X_val_s)
     lr_test = lr_model.predict(X_test_s)
 
-    # 4. Random Forest
+    # 4. Random Forest (depth=10, leaf=5 reduces overfitting & artifact size)
     rf_model = RandomForestRegressor(
-        n_estimators=200, max_depth=12, min_samples_leaf=3, random_state=SEED, n_jobs=-1
+        n_estimators=200, max_depth=10, min_samples_leaf=5, random_state=SEED, n_jobs=-1
     )
     rf_model.fit(X_train, y_train)
     rf_val = rf_model.predict(X_val)
@@ -280,7 +286,7 @@ def main() -> None:
         "val_mae_by_day": val_mae_by_day,
         "horizon": HORIZON,
     }
-    joblib.dump(bundle, MODELS_DIR / "forecast_bundle.joblib", compress=3)
+    joblib.dump(bundle, MODELS_DIR / "forecast_bundle.joblib", compress=6)
 
     metrics_payload = {
         "best_overall": best_name,
