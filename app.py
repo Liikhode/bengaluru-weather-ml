@@ -15,6 +15,7 @@ from train import build_causal_features
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
 STYLES_PATH = BASE_DIR / "assets" / "styles.css"
+PLOTLY_CONFIG = {"displayModeBar": False}
 
 st.set_page_config(
     page_title="BLR // WEATHER RADAR",
@@ -243,7 +244,7 @@ st.markdown(
 )
 
 # Compact Inline HUD Control Strip
-ctrl1, ctrl2, ctrl3 = st.columns([1.8, 1.0, 2.2])
+ctrl1, ctrl2, ctrl3 = st.columns([1.6, 1.0, 2.4])
 with ctrl1:
     st.selectbox(
         "Forecast Model",
@@ -257,8 +258,8 @@ with ctrl2:
         st.rerun()
 with ctrl3:
     st.caption(
-        f"ACTIVE ENGINE: **{selected_model.upper()}** · SOURCE: `{data_source}` · "
-        f"CHECKPOINT: `{latest_row['date'].strftime('%Y-%m-%d')}`"
+        f"ENGINE: **{selected_model.upper()}** · DATA: `{data_source}` · "
+        f"`{latest_row['date'].strftime('%Y-%m-%d')}`"
     )
 
 # Tabs
@@ -335,7 +336,7 @@ with tab_overview:
         )
     )
     fig_ov.update_layout(yaxis_title="°C", **analysis.DARK_LAYOUT)
-    st.plotly_chart(fig_ov, use_container_width=True, theme=None)
+    st.plotly_chart(fig_ov, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
 
 with tab_patterns:
     st.subheader("15-YEAR WEATHER PATTERN ANALYSIS")
@@ -344,8 +345,11 @@ with tab_patterns:
         col_a, col_b = st.columns(2)
         for col, (fig, finding) in zip([col_a, col_b], cached_patterns[idx : idx + 2]):
             with col:
-                st.plotly_chart(fig, use_container_width=True, theme=None)
-                st.info(finding)
+                st.plotly_chart(fig, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
+                st.markdown(
+                    f'<div class="hud-finding"><span class="hud-finding-tag">FINDING //</span>{finding}</div>',
+                    unsafe_allow_html=True,
+                )
 
 with tab_forecast:
     c_fc_hdr, c_fc_cmp = st.columns([1.5, 1.5])
@@ -429,10 +433,11 @@ with tab_forecast:
                 unsafe_allow_html=True,
             )
             st.button(
-                "● Active" if is_selected else "Inspect",
+                "▸ Active" if is_selected else "↓ Timeline",
                 key=f"select_fc_day_{i}",
                 on_click=_select_day_idx,
                 args=(i,),
+                type="primary" if is_selected else "secondary",
                 use_container_width=True,
             )
 
@@ -536,7 +541,7 @@ with tab_forecast:
         ),
         **{k: v for k, v in analysis.DARK_LAYOUT.items() if k != "yaxis"},
     )
-    st.plotly_chart(fig_hr, use_container_width=True, theme=None)
+    st.plotly_chart(fig_hr, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
     st.caption(
         "Estimated hourly timeline synthesized from the daily model's predicted Low (~5:30 AM), Mean, and High (~2:30 PM) — not direct hourly API readings."
     )
@@ -607,7 +612,7 @@ with tab_forecast:
         yaxis_title="°C",
         **analysis.DARK_LAYOUT,
     )
-    st.plotly_chart(fig_fc, use_container_width=True, theme=None)
+    st.plotly_chart(fig_fc, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
 
     if compare_models:
         st.caption("SIDE-BY-SIDE MODEL COMPARISON")
@@ -624,6 +629,23 @@ with tab_forecast:
 
 with tab_models:
     st.subheader("MODEL COMPARISON // 2-YEAR HOLDOUT TEST SET")
+
+    best_val_name = metrics_data["best_ml_model"]
+    overall_res = metrics_data["results"][best_overall]["test"]
+    val_win_res = metrics_data["results"][best_val_name]["test"]
+    val_win_val = metrics_data["results"][best_val_name]["val"]
+    st.markdown(
+        f'<div class="hud-winner">'
+        f'<div>'
+        f'<div class="hud-winner-title">VERDICT // HOLDOUT BENCHMARK</div>'
+        f'<div class="hud-winner-body">'
+        f'<strong>{best_overall}</strong> leads overall Test MAE (<strong>{overall_res["overall_mae"]:.3f} °C</strong>), '
+        f'while <strong>{best_val_name}</strong> leads Validation MAE (<strong>{val_win_val["overall_mae"]:.3f} °C</strong>), '
+        f'Day 1 Test MAE (<strong>{val_win_res["per_day"][0]["mae"]:.3f} °C</strong>), '
+        f'and overall Test RMSE (<strong>{val_win_res["overall_rmse"]:.3f} °C</strong>).'
+        f'</div></div></div>',
+        unsafe_allow_html=True,
+    )
 
     summary_rows = []
     horizon_rows = []
@@ -652,7 +674,7 @@ with tab_models:
         yaxis_title="MAE (°C)",
         **analysis.DARK_LAYOUT,
     )
-    st.plotly_chart(fig_hor, use_container_width=True, theme=None)
+    st.plotly_chart(fig_hor, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
 
     c_act, c_res = st.columns(2)
     with c_act:
@@ -678,7 +700,7 @@ with tab_models:
             yaxis_title="°C",
             **analysis.DARK_LAYOUT,
         )
-        st.plotly_chart(fig_act, use_container_width=True, theme=None)
+        st.plotly_chart(fig_act, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
 
     with c_res:
         colors = ["#c6ff00" if v >= 0 else "#ff3b30" for v in test_preds["Residual (°C)"]]
@@ -691,4 +713,14 @@ with tab_models:
             yaxis_title="°C",
             **analysis.DARK_LAYOUT,
         )
-        st.plotly_chart(fig_res, use_container_width=True, theme=None)
+        st.plotly_chart(fig_res, use_container_width=True, theme=None, config=PLOTLY_CONFIG)
+
+# Compact Zero-Leakage Architecture Footer Strip
+splits_info = metrics_data["splits"]
+st.markdown(
+    f'<div class="hud-footer">'
+    f'<span><strong>BLR //</strong> 15Y Open-Meteo · {len(bundle["feature_cols"])} Causal Features · Zero Future Leakage</span>'
+    f'<span>SPLIT: <strong>{splits_info["train"]:,}</strong> Train / <strong>{splits_info["val"]:,}</strong> Val / <strong>{splits_info["test"]:,}</strong> Test</span>'
+    f'</div>',
+    unsafe_allow_html=True,
+)

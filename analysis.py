@@ -8,6 +8,12 @@ DARK_LAYOUT = dict(
     paper_bgcolor="#05070a",
     plot_bgcolor="#0a0e14",
     font=dict(color="#e2e8f0", family="Consolas, 'SFMono-Regular', Menlo, monospace"),
+    hovermode="x unified",
+    hoverlabel=dict(
+        bgcolor="#0a0e14",
+        bordercolor="#c6ff00",
+        font=dict(color="#f8fafc", family="Consolas, 'SFMono-Regular', Menlo, monospace", size=11),
+    ),
     legend=dict(
         bgcolor="#0a0e14",
         bordercolor="#1e293b",
